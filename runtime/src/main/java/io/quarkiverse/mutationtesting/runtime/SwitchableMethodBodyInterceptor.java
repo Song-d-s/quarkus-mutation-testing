@@ -37,30 +37,38 @@ public class SwitchableMethodBodyInterceptor {
         List<String> parameterTypes = ActiveMutant.parameterTypesOf(method);
         MutantCoverage.reached(className, method.getName(), parameterTypes);
 
-        String label = replacementLabel(method.getReturnType());
         String active = ActiveMutant.annotationRemovedFrom(className, method.getName(), parameterTypes,
                 ActiveMutant.ON_METHOD_BODY);
-        if (label.equals(active)) {
-            return replacementValue(method.getReturnType());
+        int value = active == null ? -1 : replacementLabels(method.getReturnType()).indexOf(active);
+        if (value >= 0) {
+            return replacementValue(method.getReturnType(), value == 1);
         }
         return context.proceed();
     }
 
-    static String replacementLabel(Class<?> returnType) {
+    /**
+     * The labels of the mutants of a method with this return type, which are the ones the build lists for it.
+     */
+    static List<String> replacementLabels(Class<?> returnType) {
         if (returnType == void.class || returnType == Void.class) {
-            return "method-body(void)";
+            return List.of("method-body(void)");
         }
         if (returnType == boolean.class || returnType == Boolean.class) {
-            return "method-body(false)";
+            return List.of("method-body(false)", "method-body(true)");
+        }
+        if (returnType == char.class || returnType == Character.class) {
+            return List.of("method-body(0)");
         }
         if (returnType == byte.class || returnType == Byte.class
                 || returnType == short.class || returnType == Short.class
                 || returnType == int.class || returnType == Integer.class
                 || returnType == long.class || returnType == Long.class
                 || returnType == float.class || returnType == Float.class
-                || returnType == double.class || returnType == Double.class
-                || returnType == char.class || returnType == Character.class) {
-            return "method-body(0)";
+                || returnType == double.class || returnType == Double.class) {
+            return List.of("method-body(0)", "method-body(1)");
+        }
+        if (returnType == String.class) {
+            return List.of("method-body(empty)", "method-body(A)");
         }
         if (returnType == Optional.class || returnType == OptionalInt.class
                 || returnType == OptionalLong.class || returnType == OptionalDouble.class
@@ -68,38 +76,44 @@ public class SwitchableMethodBodyInterceptor {
                 || returnType == Map.class || returnType == Collection.class
                 || returnType == Iterable.class || returnType == Stream.class
                 || returnType == Multi.class) {
-            return "method-body(empty)";
+            return List.of("method-body(empty)");
         }
-        return "method-body(null)";
+        return List.of("method-body(null)");
     }
 
-    static Object replacementValue(Class<?> returnType) {
+    /**
+     * @param second whether the mutant is the second of the two that the return type has
+     */
+    static Object replacementValue(Class<?> returnType, boolean second) {
         if (returnType == void.class || returnType == Void.class) {
             return null;
         }
         if (returnType == boolean.class || returnType == Boolean.class) {
-            return Boolean.FALSE;
+            return second;
         }
         if (returnType == byte.class || returnType == Byte.class) {
-            return (byte) 0;
+            return (byte) (second ? 1 : 0);
         }
         if (returnType == short.class || returnType == Short.class) {
-            return (short) 0;
+            return (short) (second ? 1 : 0);
         }
         if (returnType == int.class || returnType == Integer.class) {
-            return 0;
+            return second ? 1 : 0;
         }
         if (returnType == long.class || returnType == Long.class) {
-            return 0L;
+            return second ? 1L : 0L;
         }
         if (returnType == float.class || returnType == Float.class) {
-            return 0.0f;
+            return second ? 1.0f : 0.0f;
         }
         if (returnType == double.class || returnType == Double.class) {
-            return 0.0d;
+            return second ? 1.0d : 0.0d;
         }
         if (returnType == char.class || returnType == Character.class) {
             return '\0';
+        }
+        if (returnType == String.class) {
+            return second ? "A" : "";
         }
         if (returnType == Optional.class) {
             return Optional.empty();

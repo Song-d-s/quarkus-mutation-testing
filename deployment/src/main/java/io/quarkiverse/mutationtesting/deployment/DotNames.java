@@ -52,6 +52,7 @@ final class DotNames {
     static final DotName INTERCEPTOR = DotName.createSimple(Interceptor.class);
 
     static final DotName JAVA_LANG_VOID = DotName.createSimple(Void.class);
+    static final DotName JAVA_LANG_STRING = DotName.createSimple(String.class);
     static final DotName JAVA_LANG_BOOLEAN = DotName.createSimple(Boolean.class);
     static final DotName JAVA_LANG_BYTE = DotName.createSimple(Byte.class);
     static final DotName JAVA_LANG_SHORT = DotName.createSimple(Short.class);

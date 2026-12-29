@@ -184,6 +184,10 @@ final class MutantSuppressions {
         return false;
     }
 
+    /**
+     * @param candidate the name of an annotation, simple or in full, or the label of a mutant that replaces
+     *        something, with the value in parentheses for that mutant only and without it for every value
+     */
     private static boolean matchesAnnotation(String mutatedAnnotation, String candidate) {
         if (candidate == null || candidate.isBlank()) {
             return false;
@@ -193,6 +197,7 @@ final class MutantSuppressions {
             return mutatedAnnotation.equals(trimmed);
         }
         String simple = mutatedAnnotation.substring(mutatedAnnotation.lastIndexOf('.') + 1);
-        return simple.equals(trimmed) || simple.replace('$', '.').equals(trimmed);
+        return simple.equals(trimmed) || simple.replace('$', '.').equals(trimmed)
+                || simple.startsWith(trimmed + "(");
     }
 }

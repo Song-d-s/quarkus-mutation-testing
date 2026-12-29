@@ -55,10 +55,12 @@ class MethodBodySampleBean {
     }
 
     public String label(int number) {
+        sideEffects.incrementAndGet();
         return "#" + number;
     }
 
     public String label(String name) {
+        sideEffects.incrementAndGet();
         return "@" + name;
     }
 

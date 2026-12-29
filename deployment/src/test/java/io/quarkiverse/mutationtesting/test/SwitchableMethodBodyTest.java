@@ -3,11 +3,14 @@ package io.quarkiverse.mutationtesting.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.inject.Inject;
 
@@ -17,7 +20,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
+import io.quarkiverse.mutationtesting.runtime.Mutant;
 import io.quarkiverse.mutationtesting.runtime.MutantCoverage;
+import io.quarkiverse.mutationtesting.runtime.MutationReport;
+import io.quarkiverse.mutationtesting.runtime.MutationReport.Entry;
 import io.quarkus.test.QuarkusExtensionTest;
 
 public class SwitchableMethodBodyTest {
@@ -52,14 +58,20 @@ public class SwitchableMethodBodyTest {
         assertThat(bean.isValid("ok")).isTrue();
         System.setProperty(ActiveMutant.PROPERTY, beanName + "#isValid:method-body(false)");
         assertThat(bean.isValid("ok")).isFalse();
+        System.setProperty(ActiveMutant.PROPERTY, beanName + "#isValid:method-body(true)");
+        assertThat(bean.isValid(" ")).isTrue();
 
         assertThat(bean.count(2, 3)).isEqualTo(5);
         System.setProperty(ActiveMutant.PROPERTY, beanName + "#count:method-body(0)");
         assertThat(bean.count(2, 3)).isZero();
+        System.setProperty(ActiveMutant.PROPERTY, beanName + "#count:method-body(1)");
+        assertThat(bean.count(2, 3)).isOne();
 
         assertThat(bean.greet("world")).isEqualTo("Hello, world");
-        System.setProperty(ActiveMutant.PROPERTY, beanName + "#greet:method-body(null)");
-        assertThat(bean.greet("world")).isNull();
+        System.setProperty(ActiveMutant.PROPERTY, beanName + "#greet:method-body(empty)");
+        assertThat(bean.greet("world")).isEmpty();
+        System.setProperty(ActiveMutant.PROPERTY, beanName + "#greet:method-body(A)");
+        assertThat(bean.greet("world")).isEqualTo("A");
 
         assertThat(bean.items()).containsExactly("a", "b");
         System.setProperty(ActiveMutant.PROPERTY, beanName + "#items:method-body(empty)");
@@ -81,10 +93,56 @@ public class SwitchableMethodBodyTest {
     @Test
     void replacesTheBodyOfOneOverloadAndLeavesTheOneOfTheOther() {
         System.setProperty(ActiveMutant.PROPERTY,
-                MethodBodySampleBean.class.getName() + "#label(int):method-body(null)");
+                MethodBodySampleBean.class.getName() + "#label(int):method-body(empty)");
 
-        assertThat(bean.label(1)).isNull();
+        assertThat(bean.label(1)).isEmpty();
         assertThat(bean.label("a")).isEqualTo("@a");
+    }
+
+    /**
+     * The build chooses the values by the return type that it reads from the class file, and the interceptor
+     * by the one of the method that runs. A value that only one of them knows would be a mutant that changes
+     * nothing.
+     */
+    @Test
+    void everyMutantThatTheBuildListsReplacesTheBodyOfItsMethod() throws Exception {
+        List<Mutant> mutants = mutantsOfTheBusinessMethods();
+
+        assertThat(mutants).extracting(mutant -> mutant.methodName() + " " + mutant.annotation())
+                .contains("isValid method-body(false)", "isValid method-body(true)", "count method-body(0)",
+                        "count method-body(1)", "greet method-body(empty)", "greet method-body(A)")
+                .doesNotContain("greet method-body(null)");
+        for (Mutant mutant : mutants) {
+            Method method = methodOf(mutant);
+            Object[] arguments = new Object[method.getParameterCount()];
+            for (int i = 0; i < arguments.length; i++) {
+                arguments[i] = method.getParameterTypes()[i] == int.class ? 0 : null;
+            }
+            System.setProperty(ActiveMutant.PROPERTY, mutant.name());
+            method.invoke(bean, arguments);
+            System.clearProperty(ActiveMutant.PROPERTY);
+
+            assertThat(bean.sideEffects()).as(mutant.name()).isZero();
+        }
+    }
+
+    private static List<Mutant> mutantsOfTheBusinessMethods() throws IOException {
+        try (InputStream resource = Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream(MutationReport.MUTANTS_RESOURCE)) {
+            return MutationReport.parse(new String(resource.readAllBytes(), StandardCharsets.UTF_8).lines().toList())
+                    .stream().map(Entry::mutant)
+                    .filter(mutant -> !Set.of("sideEffects", "reset").contains(mutant.methodName())).toList();
+        }
+    }
+
+    private static Method methodOf(Mutant mutant) {
+        for (Method method : MethodBodySampleBean.class.getDeclaredMethods()) {
+            if (method.getName().equals(mutant.methodName())
+                    && ActiveMutant.parameterTypesOf(method).equals(ActiveMutant.parameterTypesOf(mutant.methodDescriptor()))) {
+                return method;
+            }
+        }
+        throw new AssertionError("No method for " + mutant.name());
     }
 
     @Test
