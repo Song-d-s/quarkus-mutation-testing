@@ -27,7 +27,8 @@ public class MutantCoverageTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClass(CoveredResource.class));
+            .withApplicationRoot(jar -> jar.addClass(CoveredResource.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     Path coverage;
 

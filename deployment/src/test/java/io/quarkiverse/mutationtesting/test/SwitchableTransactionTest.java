@@ -26,7 +26,8 @@ public class SwitchableTransactionTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClasses(Ledger.class, Archive.class, Vault.class));
+            .withApplicationRoot(jar -> jar.addClasses(Ledger.class, Archive.class, Vault.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     Ledger ledger;

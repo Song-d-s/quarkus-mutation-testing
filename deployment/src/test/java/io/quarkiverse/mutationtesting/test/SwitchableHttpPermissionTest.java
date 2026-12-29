@@ -64,7 +64,8 @@ public class SwitchableHttpPermissionTest {
             .overrideConfigKey("quarkus.http.auth.permission.granting.policy", "granting")
             .overrideConfigKey("quarkus.http.auth.permission.endpoint.paths", "/endpoint")
             .overrideConfigKey("quarkus.http.auth.permission.endpoint.applies-to", "jaxrs")
-            .overrideConfigKey("quarkus.http.auth.permission.endpoint.policy", "authenticated");
+            .overrideConfigKey("quarkus.http.auth.permission.endpoint.policy", "authenticated")
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @AfterEach
     public void switchOff() {

@@ -113,6 +113,9 @@ profile:
 
 It works in continuous testing as well (`mvn quarkus:test -Dquarkus.mutation-testing.enabled=true`).
 
+Without the property the application of the tests is the one it would be without the extension. What takes an
+annotation away while the application runs is only built into a run with the mutants.
+
 With the property set, every `@QuarkusTest` class is repeated in the same application, without starting it again:
 
 . once without a mutant, to see which annotated methods the tests of the class reach,

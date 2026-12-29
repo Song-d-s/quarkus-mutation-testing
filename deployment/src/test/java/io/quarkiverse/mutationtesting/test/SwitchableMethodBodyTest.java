@@ -25,7 +25,8 @@ public class SwitchableMethodBodyTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClass(MethodBodySampleBean.class))
-            .overrideConfigKey("quarkus.mutation-testing.mutators.method-body", "true");
+            .overrideConfigKey("quarkus.mutation-testing.mutators.method-body", "true")
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     MethodBodySampleBean bean;

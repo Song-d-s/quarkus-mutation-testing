@@ -33,7 +33,8 @@ public class SwitchableValidatorTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(ValidatedResource.class, Registry.class, Item.class,
-                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class));
+                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     Registry registry;

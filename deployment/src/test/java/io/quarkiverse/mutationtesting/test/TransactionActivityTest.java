@@ -24,7 +24,8 @@ public class TransactionActivityTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClass(TransactionActivityBean.class));
+            .withApplicationRoot(jar -> jar.addClass(TransactionActivityBean.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     TransactionActivityBean bean;

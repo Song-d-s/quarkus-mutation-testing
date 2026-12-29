@@ -41,7 +41,8 @@ public class SwitchableInterceptorBindingTest {
                     TrimResultInterceptor.class,
                     AuditCallInterceptor.class,
                     InterceptedBean.class,
-                    ClassLevelBean.class));
+                    ClassLevelBean.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     InterceptedBean bean;
