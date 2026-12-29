@@ -48,19 +48,18 @@ class MutationTestingDevUIProcessor {
             BuildProducer<CardPageBuildItem> cards,
             BuildProducer<BuildTimeActionBuildItem> actions) {
         MutantSelection selection = MutantSelection.of(config);
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(archives.getRootArchive().getIndex(), selection);
-        mutants.putAll(InterceptorBindingDiscovery.mutants(archives.getRootArchive().getIndex(),
-                validationPhase.getContext(), selection));
-        mutants.putAll(MethodBodyDiscovery.mutants(archives.getRootArchive().getIndex(),
-                beanDiscovery.getBeans(), selection));
+        MutatedArchives mutated = MutatedArchives.of(archives);
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection);
+        mutants.putAll(InterceptorBindingDiscovery.mutants(mutated.index(), validationPhase.getContext(), selection));
+        mutants.putAll(MethodBodyDiscovery.mutants(mutated.index(), beanDiscovery.getBeans(), selection));
         if (config.mutators().security() && capabilities.isPresent(Capability.VERTX_HTTP)) {
             mutants.putAll(HttpPermissionDiscovery.mutants(ConfigProvider.getConfig()));
         }
-        Map<Mutant, String> suppressed = MutantSuppressions.find(archives.getRootArchive().getIndex(), mutants.keySet(),
-                config);
+        Map<Mutant, String> suppressed = MutantSuppressions.find(mutated.index(), mutants.keySet(), config);
         Path reportDirectory = MutationTestingProcessor.reportDirectory(config, outputTarget);
         Path report = reportDirectory.resolve("mutations.tsv");
         Path projectDirectory = outputTarget.getOutputDirectory().toAbsolutePath().getParent();
+        Set<Path> moduleDirectories = mutated.moduleDirectories(projectDirectory);
 
         CardPageBuildItem card = new CardPageBuildItem();
         card.addPage(Page.webComponentPageBuilder()
@@ -85,8 +84,7 @@ class MutationTestingDevUIProcessor {
                         + " with their source locations for one annotation mutant.")
                 .parameter("mutant", "The name of the mutant, as getMutants returns it.")
                 .function(params -> MutantDetails.find(mutants, suppressed, reportDirectory, projectDirectory,
-                        className -> MutationTestingProcessor.classFile(archives.getRootArchive(), className),
-                        params.get("mutant")))
+                        moduleDirectories, mutated::classFile, params.get("mutant")))
                 .enableMcpFunctionByDefault()
                 .build();
         action.actionBuilder()
@@ -133,10 +131,9 @@ class MutationTestingDevUIProcessor {
     @BuildStep
     TestListenerBuildItem continuousTestingListener(MutationTestingBuildTimeConfig config,
             ApplicationArchivesBuildItem archives) {
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(archives.getRootArchive().getIndex(),
-                MutantSelection.of(config));
-        Map<Mutant, String> suppressed = MutantSuppressions.find(archives.getRootArchive().getIndex(), mutants.keySet(),
-                config);
+        MutatedArchives mutated = MutatedArchives.of(archives);
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), MutantSelection.of(config));
+        Map<Mutant, String> suppressed = MutantSuppressions.find(mutated.index(), mutants.keySet(), config);
         Set<String> switchableClasses = new LinkedHashSet<>();
         for (Map.Entry<Mutant, Switchability> entry : mutants.entrySet()) {
             if (entry.getValue() == Switchability.SWITCHABLE && !suppressed.containsKey(entry.getKey())) {

@@ -177,7 +177,7 @@ class MutationTestingProcessor {
         if (!capabilities.isPresent(Capability.SECURITY)) {
             return;
         }
-        for (AnnotationInstance annotation : ClassSecurity.checkedWithoutTheMethod(archives.getRootArchive().getIndex())) {
+        for (AnnotationInstance annotation : ClassSecurity.checkedWithoutTheMethod(MutatedArchives.of(archives).index())) {
             checksOfClasses.produce(new RegisterClassSecurityCheckBuildItem(annotation.target().asClass().name(), annotation));
         }
     }
@@ -194,7 +194,7 @@ class MutationTestingProcessor {
             return;
         }
         Set<DotName> registeredClasses = new HashSet<>();
-        for (AnnotationInstance annotation : ClassSecurity.checkedWithoutTheMethod(archives.getRootArchive().getIndex())) {
+        for (AnnotationInstance annotation : ClassSecurity.checkedWithoutTheMethod(MutatedArchives.of(archives).index())) {
             DotName className = annotation.target().asClass().name();
             if (!registeredClasses.add(className)) {
                 continue;
@@ -296,7 +296,7 @@ class MutationTestingProcessor {
         if (!config.mutators().methodBody()) {
             return;
         }
-        IndexView index = archives.getRootArchive().getIndex();
+        IndexView index = MutatedArchives.of(archives).index();
         MutantSelection selection = MutantSelection.of(config);
         additionalBeans.produce(AdditionalBeanBuildItem.builder().setUnremovable()
                 .addBeanClasses(SwitchableMethodBody.class, SwitchableMethodBodyInterceptor.class)
@@ -326,17 +326,15 @@ class MutationTestingProcessor {
             return;
         }
         Path projectDirectory = outputTarget.getOutputDirectory().toAbsolutePath().getParent();
-        MutantSelection selection = MutantSelection.of(config, projectDirectory);
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(archives.getRootArchive().getIndex(), selection);
-        mutants.putAll(InterceptorBindingDiscovery.mutants(archives.getRootArchive().getIndex(),
-                validationPhase.getContext(), selection));
-        mutants.putAll(MethodBodyDiscovery.mutants(archives.getRootArchive().getIndex(),
-                beanDiscovery.getBeans(), selection));
+        MutatedArchives mutated = MutatedArchives.of(archives);
+        MutantSelection selection = MutantSelection.of(config, mutated.moduleDirectories(projectDirectory));
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection);
+        mutants.putAll(InterceptorBindingDiscovery.mutants(mutated.index(), validationPhase.getContext(), selection));
+        mutants.putAll(MethodBodyDiscovery.mutants(mutated.index(), beanDiscovery.getBeans(), selection));
         if (config.mutators().security() && capabilities.isPresent(Capability.VERTX_HTTP)) {
             mutants.putAll(HttpPermissionDiscovery.mutants(ConfigProvider.getConfig()));
         }
-        Map<Mutant, String> suppressed = MutantSuppressions.find(archives.getRootArchive().getIndex(), mutants.keySet(),
-                config);
+        Map<Mutant, String> suppressed = MutantSuppressions.find(mutated.index(), mutants.keySet(), config);
         resources.produce(new GeneratedResourceBuildItem(MutationReport.MUTANTS_RESOURCE,
                 String.join("\n", MutationReport.lines(MutationReport.of(mutants, suppressed).entries()))
                         .getBytes(StandardCharsets.UTF_8)));
@@ -367,7 +365,7 @@ class MutationTestingProcessor {
         try {
             Files.createDirectories(reportDirectory);
             Files.write(reportDirectory.resolve(PitXmlReport.SOURCES_FILE),
-                    MutantSources.lines(mutants.keySet(), className -> classFile(archives.getRootArchive(), className)));
+                    MutantSources.lines(mutants.keySet(), mutated::classFile));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write where the mutants are to " + reportDirectory, e);
         }
