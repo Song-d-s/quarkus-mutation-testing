@@ -394,6 +394,8 @@ would not behave like deleting it:
 * the class has more than one method with the same name,
 * the class carries `@PermissionsAllowed` with `params`, a custom `permission` class, or a `@PermissionChecker` that
   takes arguments of the method,
+* the class is a WebSockets Next endpoint and the annotation is a security annotation on the class, which does not
+  secure its methods: it is checked once, when the connection is opened,
 * the class carries the same interceptor binding as the method, with other values.
 
 A mutant that changes nothing for the application, such as a constraint that an earlier check already enforces, is

@@ -141,7 +141,12 @@ final class MutantDiscovery {
     private static Switchability switchability(IndexView index, Mutant mutant) {
         DotName annotation = DotName.createSimple(mutant.annotation());
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
-            return SECURITY_ON_METHOD.contains(annotation) || DotNames.TRANSACTIONAL.equals(annotation)
+            if (SECURITY_ON_METHOD.contains(annotation)) {
+                return index.getClassByName(mutant.className()).hasDeclaredAnnotation(DotNames.WEB_SOCKET)
+                        ? Switchability.CHECKED_ON_THE_UPGRADE
+                        : Switchability.SWITCHABLE;
+            }
+            return DotNames.TRANSACTIONAL.equals(annotation)
                     ? Switchability.SWITCHABLE
                     : Switchability.NO_SWITCH_FOR_ANNOTATION;
         }

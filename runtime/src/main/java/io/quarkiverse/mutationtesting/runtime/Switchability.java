@@ -23,7 +23,13 @@ public enum Switchability {
      * which the switch cannot apply: a security annotation that asks for a permission, or an interceptor binding
      * with other values.
      */
-    SAME_KIND_ON_CLASS("the class has an annotation of the same kind");
+    SAME_KIND_ON_CLASS("the class has an annotation of the same kind"),
+
+    /**
+     * The class is a WebSockets Next endpoint. Its security annotation does not secure its methods: it is checked
+     * once, when the connection is opened, and that check is not one of the checks that are switched.
+     */
+    CHECKED_ON_THE_UPGRADE("WebSockets Next checks it when the connection is opened, which is not switched");
 
     private final String reason;
 

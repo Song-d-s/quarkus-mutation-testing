@@ -19,6 +19,7 @@ import io.quarkiverse.mutationtesting.test.discovery.Constraints;
 import io.quarkiverse.mutationtesting.test.discovery.OrderService;
 import io.quarkiverse.mutationtesting.test.discovery.OrderServiceTest;
 import io.quarkiverse.mutationtesting.test.discovery.PermittedResource;
+import io.quarkiverse.mutationtesting.test.discovery.SecuredEndpoint;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredResource;
 import io.quarkiverse.mutationtesting.test.discovery.TransactionalService;
 
@@ -173,5 +174,15 @@ class MutantDiscoveryTest {
                 .singleElement()
                 .extracting(Map.Entry::getValue)
                 .isEqualTo(Switchability.SWITCHABLE);
+    }
+
+    @Test
+    void theSecurityAnnotationOfAWebSocketEndpointIsNotSwitchedBecauseOnlyTheUpgradeChecksIt() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(SecuredEndpoint.class),
+                MutantSelection.everything());
+
+        assertThat(found).containsExactly(Map.entry(
+                new Mutant(PACKAGE + "SecuredEndpoint", "", "", "io.quarkus.security.Authenticated", ActiveMutant.ON_CLASS),
+                Switchability.CHECKED_ON_THE_UPGRADE));
     }
 }

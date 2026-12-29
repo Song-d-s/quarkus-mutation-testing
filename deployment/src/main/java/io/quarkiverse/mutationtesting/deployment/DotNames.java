@@ -44,6 +44,8 @@ final class DotNames {
     static final DotName PERMISSION_CHECKER = DotName.createSimple(PermissionChecker.class);
     static final DotName SECURITY_IDENTITY = DotName.createSimple(SecurityIdentity.class);
 
+    static final DotName WEB_SOCKET = DotName.createSimple("io.quarkus.websockets.next.WebSocket");
+
     static final DotName TRANSACTIONAL = DotName.createSimple(Transactional.class);
     static final DotName SWITCHABLE_TRANSACTIONAL = DotName.createSimple(SwitchableTransactional.class);
     static final DotName SWITCHABLE_METHOD_BODY = DotName.createSimple(SwitchableMethodBody.class);
