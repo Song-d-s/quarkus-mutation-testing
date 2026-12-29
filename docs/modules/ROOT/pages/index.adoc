@@ -210,6 +210,9 @@ When Dev MCP is active in dev mode, the extension exposes four tools to coding a
 * `runMutant` runs the tests with a single mutant so an assistant can check that a new test kills a surviving mutant.
 * `runMutants` runs the tests with all mutants.
 
+The extension also has a skill for the https://quarkus.io/guides/agent-mcp#extension-skills[Quarkus Agent MCP server],
+which tells an assistant what each result asks for and how to use these tools to write the test that is missing.
+
 == Choosing what is mutated
 
 Security, transaction, validation and CDI interceptor binding annotations are mutated in every class of the
