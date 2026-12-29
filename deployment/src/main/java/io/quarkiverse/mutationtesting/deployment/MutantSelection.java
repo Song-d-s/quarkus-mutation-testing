@@ -1,9 +1,11 @@
 package io.quarkiverse.mutationtesting.deployment;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import io.quarkiverse.mutationtesting.runtime.MutationTestingBuildTimeConfig;
 import io.quarkiverse.mutationtesting.runtime.MutationTestingBuildTimeConfig.Scope;
@@ -50,10 +52,18 @@ record MutantSelection(boolean security, boolean transaction, boolean validation
                 config.includeClasses().orElse(List.of()), config.excludeClasses().orElse(List.of()), Optional.empty());
     }
 
-    static MutantSelection of(MutationTestingBuildTimeConfig config, Path projectDirectory) {
-        Optional<Set<String>> onlyClasses = config.scope() == Scope.CHANGED
-                ? Optional.of(ChangedClasses.find(projectDirectory, config.changed().base()))
-                : Optional.empty();
+    /**
+     * @param moduleDirectories the directories of the modules whose classes are mutated
+     */
+    static MutantSelection of(MutationTestingBuildTimeConfig config, Collection<Path> moduleDirectories) {
+        Optional<Set<String>> onlyClasses = Optional.empty();
+        if (config.scope() == Scope.CHANGED) {
+            Set<String> changed = new TreeSet<>();
+            for (Path moduleDirectory : moduleDirectories) {
+                changed.addAll(ChangedClasses.find(moduleDirectory, config.changed().base()));
+            }
+            onlyClasses = Optional.of(changed);
+        }
         return new MutantSelection(config.mutators().security(), config.mutators().transaction(),
                 config.mutators().validation(), config.mutators().interceptorBindings(),
                 config.mutators().methodBody(),

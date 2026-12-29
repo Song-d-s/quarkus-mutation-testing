@@ -1,13 +1,16 @@
 package io.quarkiverse.mutationtesting.deployment;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -52,6 +55,17 @@ public record MutantDetails(
 
     static MutantDetails find(Map<Mutant, Switchability> mutants, Map<Mutant, String> suppressed, Path reportDirectory,
             Path projectDirectory, Function<String, byte[]> classFile, String mutantName) {
+        return find(mutants, suppressed, reportDirectory, projectDirectory,
+                projectDirectory == null ? List.of() : List.of(projectDirectory), classFile, mutantName);
+    }
+
+    /**
+     * @param projectDirectory the directory of the module that has the tests, the paths of the sources start from it
+     * @param moduleDirectories the directories of the modules whose classes are mutated
+     */
+    static MutantDetails find(Map<Mutant, Switchability> mutants, Map<Mutant, String> suppressed, Path reportDirectory,
+            Path projectDirectory, Collection<Path> moduleDirectories, Function<String, byte[]> classFile,
+            String mutantName) {
         if (mutantName == null || mutantName.isBlank()) {
             return null;
         }
@@ -71,7 +85,7 @@ public record MutantDetails(
                 .mutants().get(0);
         MethodSource methodSource = MutantSources.locate(mutant, classFile);
         SourceLocation sourceLocation = new SourceLocation(
-                resolveMainSource(projectDirectory, mutant.className(), methodSource.sourceFile()),
+                resolveMainSource(projectDirectory, moduleDirectories, mutant.className(), methodSource.sourceFile()),
                 methodSource.line());
         List<TestClassLocation> reachingTests = resolveReachingTests(reportDirectory, projectDirectory, mutant, lastResult);
         return new MutantDetails(lastResult.name(), lastResult.className(), lastResult.methodName(),
@@ -79,16 +93,24 @@ public record MutantDetails(
                 lastResult.result(), lastResult.detail(), sourceLocation, reachingTests);
     }
 
-    private static String resolveMainSource(Path projectDirectory, String className, String sourceFile) {
+    private static String resolveMainSource(Path projectDirectory, Collection<Path> moduleDirectories, String className,
+            String sourceFile) {
         String relative = packagePath(className) + sourceFile;
-        if (projectDirectory != null) {
+        for (Path moduleDirectory : moduleDirectories) {
             for (String root : MAIN_SOURCE_ROOTS) {
-                if (Files.isRegularFile(projectDirectory.resolve(root).resolve(relative))) {
-                    return root + "/" + relative;
+                Path source = moduleDirectory.resolve(root).resolve(relative);
+                if (Files.isRegularFile(source)) {
+                    return pathFrom(projectDirectory, source);
                 }
             }
         }
         return relative;
+    }
+
+    private static String pathFrom(Path projectDirectory, Path source) {
+        Path path = Objects.equals(projectDirectory.getRoot(), source.getRoot()) ? projectDirectory.relativize(source)
+                : source;
+        return path.toString().replace(File.separatorChar, '/');
     }
 
     private static List<TestClassLocation> resolveReachingTests(Path reportDirectory, Path projectDirectory, Mutant mutant,

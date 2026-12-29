@@ -93,6 +93,7 @@
             </activation>
             <modules>
                 <module>integration-tests</module>
+                <module>integration-tests-multi-module</module>
             </modules>
         </profile>
     </profiles>

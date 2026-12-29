@@ -83,6 +83,23 @@ class MutantDetailsTest {
     }
 
     @Test
+    void locatesTheSourceOfAClassOfAnotherModuleFromTheModuleThatHasTheTests(@TempDir Path tempDir) throws IOException {
+        Path application = tempDir.resolve("application");
+        Path library = tempDir.resolve("library");
+        Path serviceSource = library
+                .resolve("src/main/java/io/quarkiverse/mutationtesting/test/discovery/OrderService.java");
+        Files.createDirectories(application);
+        Files.createDirectories(serviceSource.getParent());
+        Files.writeString(serviceSource, "class OrderService {}", StandardCharsets.UTF_8);
+
+        MutantDetails details = MutantDetails.find(mutants(), Map.of(), application.resolve("target/mutation-testing"),
+                application, List.of(application, library), ignored -> null, CANCEL.name());
+
+        assertThat(details.sourceLocation().file())
+                .isEqualTo("../library/src/main/java/io/quarkiverse/mutationtesting/test/discovery/OrderService.java");
+    }
+
+    @Test
     void returnsNullForUnknownMutant(@TempDir Path tempDir) {
         assertThat(MutantDetails.find(mutants(), tempDir, tempDir, ignored -> null, "missing")).isNull();
     }

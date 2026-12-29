@@ -370,8 +370,13 @@ The extension takes away, one at a time:
   by skipping the matching interceptors in ArC's invocation chain at run time.
 
 Metrics and tracing bindings (`@Counted`, `@Timed`, `@SimplyTimed`, `@Metered`, `@ConcurrentGauge`, `@Observed`, `@WithSpan`),
-constraints of other packages, classes of the dependencies of the application, and test classes are left alone by
-default.
+constraints of other packages, classes of the dependencies that come from a repository, and test classes are left
+alone by default.
+
+The classes of the other modules of the same build are mutated like the ones of the module that has the tests,
+whether a module is packaged as a plain jar or is the runtime artifact of an extension. The tests of the module
+that runs decide, so a module that two applications use has a result in each of them. `include-classes` and
+`exclude-classes` choose among these classes as well.
 
 When the class of the method carries `@RolesAllowed`, `@DenyAll`, `@PermitAll`, `@Authenticated` or
 `@PermissionsAllowed` (without method parameters), that annotation applies to the method while its own is taken away,
