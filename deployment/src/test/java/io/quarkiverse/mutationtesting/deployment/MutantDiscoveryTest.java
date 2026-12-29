@@ -97,6 +97,18 @@ class MutantDiscoveryTest {
     }
 
     @Test
+    void theAnnotationOfARecordComponentIsOneMutantAndNotOneForEachCopyOfTheCompiler() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(Constraints.Component.class),
+                MutantSelection.everything());
+
+        assertThat(found.keySet()).map(Mutant::name).containsExactly(
+                PACKAGE + "Constraints$Component#child:jakarta.validation.Valid@field",
+                PACKAGE + "Constraints$Component#code:jakarta.validation.constraints.Size",
+                PACKAGE + "Constraints$Component#code:jakarta.validation.constraints.Size@field",
+                PACKAGE + "Constraints$Component#name:jakarta.validation.constraints.NotBlank@field");
+    }
+
+    @Test
     void theDescriptorTellsWhichOverloadCarriesTheMutant() {
         assertThat(mutants.keySet()).filteredOn(mutant -> mutant.method().equals(PACKAGE + "OrderService#find"))
                 .singleElement()

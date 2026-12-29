@@ -81,7 +81,8 @@ final class MutantDiscovery {
             }
             for (MethodInfo method : declaring.methods()) {
                 for (AnnotationInstance annotation : method.annotations()) {
-                    if (annotation.runtimeVisible() && isMutated(annotation.name(), selection)) {
+                    if (annotation.runtimeVisible() && isMutated(annotation.name(), selection)
+                            && !RecordComponentCopies.isCopy(annotation)) {
                         addMutant(found, method, annotation);
                     }
                 }
