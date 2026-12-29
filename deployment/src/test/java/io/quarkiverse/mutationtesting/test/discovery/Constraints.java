@@ -26,6 +26,18 @@ public class Constraints {
         }
     }
 
+    public record Component(@NotBlank String name, @Valid Declared child, @Size(max = 9) String code) {
+
+        public Component(String name) {
+            this(name, null, null);
+        }
+
+        @Size(max = 3)
+        public String code() {
+            return code;
+        }
+    }
+
     public static class Fields {
 
         @NotBlank

@@ -378,6 +378,10 @@ whether a module is packaged as a plain jar or is the runtime artifact of an ext
 that runs decide, so a module that two applications use has a result in each of them. `include-classes` and
 `exclude-classes` choose among these classes as well.
 
+`@Valid` or a constraint on the component of a record is one mutant, the one of its field. The compiler writes the
+annotation on the accessor and on the parameter of the canonical constructor as well, and these copies are not
+listed.
+
 When the class of the method carries `@RolesAllowed`, `@DenyAll`, `@PermitAll`, `@Authenticated` or
 `@PermissionsAllowed` (without method parameters), that annotation applies to the method while its own is taken away,
 as it would if the annotation had been deleted. A test that only checks that an anonymous caller is rejected does not
