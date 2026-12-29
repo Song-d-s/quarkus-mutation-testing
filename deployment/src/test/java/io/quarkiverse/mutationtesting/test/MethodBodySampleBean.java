@@ -54,6 +54,14 @@ class MethodBodySampleBean {
         return CompletableFuture.completedFuture("Stage, " + name);
     }
 
+    public String label(int number) {
+        return "#" + number;
+    }
+
+    public String label(String name) {
+        return "@" + name;
+    }
+
     int sideEffects() {
         return sideEffects.get();
     }

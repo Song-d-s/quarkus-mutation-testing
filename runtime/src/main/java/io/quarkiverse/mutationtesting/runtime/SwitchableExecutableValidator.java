@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -124,15 +125,28 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
         while (!toVisit.isEmpty()) {
             Class<?> type = toVisit.poll();
             if (visited.add(type)) {
-                for (Method candidate : type.getDeclaredMethods()) {
-                    if (isOverridden(candidate, method)) {
-                        found.add(candidate);
-                    }
-                }
+                found.addAll(overriddenIn(type, method));
                 addSupertypes(type, toVisit);
             }
         }
         return List.copyOf(found);
+    }
+
+    /**
+     * A type that declares the method with the same parameter types declares no other that it overrides. Only
+     * the method of a type with a type parameter has other types, which the ones of the method are assigned to,
+     * and an overload with such types is not taken for it.
+     */
+    private static List<Method> overriddenIn(Class<?> type, Method by) {
+        List<Method> withTheSameTypes = new ArrayList<>();
+        List<Method> withAssignableTypes = new ArrayList<>();
+        for (Method candidate : type.getDeclaredMethods()) {
+            if (isOverridden(candidate, by)) {
+                (Arrays.equals(candidate.getParameterTypes(), by.getParameterTypes()) ? withTheSameTypes
+                        : withAssignableTypes).add(candidate);
+            }
+        }
+        return withTheSameTypes.isEmpty() ? withAssignableTypes : withTheSameTypes;
     }
 
     private static void addSupertypes(Class<?> type, Deque<Class<?>> supertypes) {

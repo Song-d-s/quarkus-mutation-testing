@@ -35,6 +35,16 @@ public class InterceptedService {
         return text;
     }
 
+    @Trimmed
+    public String repeated(String text) {
+        return text;
+    }
+
+    @Trimmed
+    public String repeated(String text, int times) {
+        return text.repeat(times);
+    }
+
     public String notIntercepted(String text) {
         return text;
     }

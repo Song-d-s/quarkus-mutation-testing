@@ -78,6 +78,15 @@ public class SwitchableMethodBodyTest {
     }
 
     @Test
+    void replacesTheBodyOfOneOverloadAndLeavesTheOneOfTheOther() {
+        System.setProperty(ActiveMutant.PROPERTY,
+                MethodBodySampleBean.class.getName() + "#label(int):method-body(null)");
+
+        assertThat(bean.label(1)).isNull();
+        assertThat(bean.label("a")).isEqualTo("@a");
+    }
+
+    @Test
     void recordsCoverageForReachedMethodBody(@TempDir Path tempDir) throws IOException {
         Path coverage = tempDir.resolve("coverage.tsv");
         System.setProperty(MutantCoverage.FILE_PROPERTY, coverage.toString());

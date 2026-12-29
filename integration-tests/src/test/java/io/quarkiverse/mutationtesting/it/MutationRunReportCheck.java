@@ -43,8 +43,10 @@ class MutationRunReportCheck {
         assertThat(MutationReport.read(report()))
                 .extracting(entry -> entry.mutant().name(), Entry::status, Entry::detail)
                 .containsExactly(
-                        tuple(PACKAGE + "Catalog#find:" + NOT_BLANK, Status.NOT_SWITCHED, "OVERLOADED_METHOD"),
-                        tuple(PACKAGE + "Catalog#find:" + NOT_BLANK, Status.NOT_SWITCHED, "OVERLOADED_METHOD"),
+                        tuple(PACKAGE + "Catalog#find(java.lang.String):" + NOT_BLANK, Status.KILLED,
+                                PACKAGE + "CatalogTest#testBlankNameIsRejected()"),
+                        tuple(PACKAGE + "Catalog#find(java.lang.String,int):" + NOT_BLANK, Status.KILLED,
+                                PACKAGE + "CatalogTest#testBlankNameIsRejectedWithALimit()"),
                         tuple(RESOURCE + "admin:jakarta.annotation.security.RolesAllowed", Status.KILLED,
                                 PACKAGE + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()"),
                         tuple(RESOURCE + "greet:" + NOT_BLANK, Status.KILLED,
@@ -80,6 +82,10 @@ class MutationRunReportCheck {
         }
 
         assertThat(written).containsExactly(
+                "Catalog.java " + PACKAGE + "Catalog find RemoveValidationAnnotation KILLED 1 " + PACKAGE
+                        + "CatalogTest#testBlankNameIsRejected()",
+                "Catalog.java " + PACKAGE + "Catalog find RemoveValidationAnnotation KILLED 1 " + PACKAGE
+                        + "CatalogTest#testBlankNameIsRejectedWithALimit()",
                 "MutationTestingResource.java " + PACKAGE + "MutationTestingResource admin"
                         + " RemoveSecurityAnnotation KILLED 2 " + PACKAGE
                         + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()",

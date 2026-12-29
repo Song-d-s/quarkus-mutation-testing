@@ -45,7 +45,7 @@ public class MutationTestingDevUITest extends DevUIJsonRPCTest {
         Map<String, Object> beforeAnyRun = executeJsonRPCMethod(Map.class, "getMutants");
 
         assertThat(beforeAnyRun.get("writtenAt")).isNull();
-        assertThat(resultsByMethod(beforeAnyRun)).containsExactly("cancel=null", "find=NOT_SWITCHED", "save=null",
+        assertThat(resultsByMethod(beforeAnyRun)).containsExactly("cancel=null", "find=null", "save=null",
                 "save=null", "save=null");
 
         MutationReport.write(REPORTS.resolve("mutations.tsv"), List.of(new Entry(
@@ -55,7 +55,7 @@ public class MutationTestingDevUITest extends DevUIJsonRPCTest {
         Map<String, Object> afterARun = executeJsonRPCMethod(Map.class, "getMutants");
 
         assertThat(afterARun.get("writtenAt")).isNotNull();
-        assertThat(resultsByMethod(afterARun)).containsExactly("cancel=KILLED", "find=NOT_SWITCHED", "save=null",
+        assertThat(resultsByMethod(afterARun)).containsExactly("cancel=KILLED", "find=null", "save=null",
                 "save=null", "save=null");
         assertThat(mutants(afterARun).get(0).get("detail")).isEqualTo(CANCELS);
     }

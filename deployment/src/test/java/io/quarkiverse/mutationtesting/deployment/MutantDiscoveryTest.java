@@ -3,6 +3,7 @@ package io.quarkiverse.mutationtesting.deployment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +19,7 @@ import io.quarkiverse.mutationtesting.runtime.Switchability;
 import io.quarkiverse.mutationtesting.test.discovery.Constraints;
 import io.quarkiverse.mutationtesting.test.discovery.OrderService;
 import io.quarkiverse.mutationtesting.test.discovery.OrderServiceTest;
+import io.quarkiverse.mutationtesting.test.discovery.Overloads;
 import io.quarkiverse.mutationtesting.test.discovery.PermittedResource;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredResource;
 import io.quarkiverse.mutationtesting.test.discovery.TransactionalService;
@@ -42,7 +44,7 @@ class MutantDiscoveryTest {
     @Test
     void aKindOfAnnotationThatIsSwitchedOffIsNotMutated() {
         String cancel = "cancel:jakarta.annotation.security.RolesAllowed";
-        String find = "find:io.quarkus.security.Authenticated";
+        String find = "find(java.lang.String):io.quarkus.security.Authenticated";
         String save = "save:jakarta.transaction.Transactional";
         String name = "save:jakarta.validation.constraints.NotBlank@0";
         String order = "save:jakarta.validation.Valid@1";
@@ -90,7 +92,7 @@ class MutantDiscoveryTest {
         assertThat(mutants.keySet()).map(Mutant::name).filteredOn(name -> name.startsWith(PACKAGE + "OrderService#"))
                 .containsExactly(
                         PACKAGE + "OrderService#cancel:jakarta.annotation.security.RolesAllowed",
-                        PACKAGE + "OrderService#find:io.quarkus.security.Authenticated",
+                        PACKAGE + "OrderService#find(java.lang.String):io.quarkus.security.Authenticated",
                         PACKAGE + "OrderService#save:jakarta.transaction.Transactional",
                         PACKAGE + "OrderService#save:jakarta.validation.constraints.NotBlank@0",
                         PACKAGE + "OrderService#save:jakarta.validation.Valid@1");
@@ -109,10 +111,45 @@ class MutantDiscoveryTest {
     }
 
     @Test
-    void theDescriptorTellsWhichOverloadCarriesTheMutant() {
-        assertThat(mutants.keySet()).filteredOn(mutant -> mutant.method().equals(PACKAGE + "OrderService#find"))
-                .singleElement()
-                .extracting(Mutant::methodDescriptor).isEqualTo("(Ljava/lang/String;)Ljava/lang/String;");
+    void theNameOfAMutantOfAnOverloadedMethodSwitchesThatOverloadOnly() throws IOException {
+        String roles = ":jakarta.annotation.security.RolesAllowed";
+        String transactional = ":jakarta.transaction.Transactional";
+        String notBlank = ":jakarta.validation.constraints.NotBlank@0";
+
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(Overloads.class), MutantSelection.everything());
+
+        assertThat(found.values()).containsOnly(Switchability.SWITCHABLE);
+        assertThat(found.keySet()).map(Mutant::name).containsExactly(
+                PACKAGE + "Overloads#find(int,[Ljava.lang.String;)" + roles,
+                PACKAGE + "Overloads#find(java.lang.String)" + roles,
+                PACKAGE + "Overloads#rename(java.lang.String)" + notBlank,
+                PACKAGE + "Overloads#rename(java.lang.String,long)" + notBlank,
+                PACKAGE + "Overloads#save(java.lang.Comparable)" + transactional,
+                PACKAGE + "Overloads#save(java.util.Map$Entry)" + transactional);
+        for (Mutant mutant : found.keySet()) {
+            System.setProperty(ActiveMutant.PROPERTY, mutant.name());
+            try {
+                assertThat(Overloads.class.getDeclaredMethods())
+                        .filteredOn(method -> ActiveMutant.annotationRemovedFrom(Overloads.class.getName(), method.getName(),
+                                ActiveMutant.parameterTypesOf(method), mutant.parameterIndex()) != null)
+                        .singleElement()
+                        .extracting(method -> MethodType.methodType(method.getReturnType(), method.getParameterTypes())
+                                .toMethodDescriptorString())
+                        .isEqualTo(mutant.methodDescriptor());
+            } finally {
+                System.clearProperty(ActiveMutant.PROPERTY);
+            }
+        }
+    }
+
+    @Test
+    void theBridgeOfAMethodWithATypeParameterIsNotAMutantAndNotAnOverload() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(
+                Index.of(Overloads.Store.class, Overloads.Orders.class), MutantSelection.everything());
+
+        assertThat(found.keySet()).map(Mutant::name).containsExactly(
+                PACKAGE + "Overloads$Orders#put:jakarta.validation.constraints.NotNull@0",
+                PACKAGE + "Overloads$Store#put:jakarta.validation.constraints.NotNull@0");
     }
 
     @Test
@@ -130,7 +167,7 @@ class MutantDiscoveryTest {
             "TransactionalService$Plain#inNewTransaction:jakarta.transaction.Transactional, SWITCHABLE",
             "SecuredResource#write:jakarta.transaction.Transactional, SWITCHABLE",
             "TransactionalService#secured:jakarta.annotation.security.RolesAllowed, SWITCHABLE",
-            "OrderService#find:io.quarkus.security.Authenticated, OVERLOADED_METHOD",
+            "OrderService#find(java.lang.String):io.quarkus.security.Authenticated, SWITCHABLE",
             "SecuredResource#blocked:jakarta.annotation.security.DenyAll, SWITCHABLE",
             "TransactionalService#inNewTransaction:jakarta.transaction.Transactional, SWITCHABLE",
             "Constraints$Declared#accept:jakarta.validation.constraints.NotNull@0, SWITCHABLE",

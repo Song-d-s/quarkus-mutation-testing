@@ -2,6 +2,7 @@
 package io.quarkiverse.mutationtesting.runtime;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -142,6 +143,45 @@ public final class ActiveMutant {
      */
     public static List<String> parameterTypesOf(Method method) {
         return Arrays.stream(method.getParameterTypes()).map(Class::getName).toList();
+    }
+
+    /**
+     * The same type names, read from the descriptor of a method in a class file, for example
+     * {@code (Ljava/lang/String;I[J)V}. A descriptor has the erasure of the types, as reflection has.
+     */
+    public static List<String> parameterTypesOf(String methodDescriptor) {
+        List<String> types = new ArrayList<>();
+        int position = 1;
+        while (methodDescriptor.charAt(position) != ')') {
+            int start = position;
+            while (methodDescriptor.charAt(position) == '[') {
+                position++;
+            }
+            if (methodDescriptor.charAt(position) == 'L') {
+                position = methodDescriptor.indexOf(';', position);
+            }
+            position++;
+            types.add(typeName(methodDescriptor.substring(start, position)));
+        }
+        return types;
+    }
+
+    private static String typeName(String descriptor) {
+        if (descriptor.charAt(0) == '[') {
+            return descriptor.replace('/', '.');
+        }
+        return switch (descriptor.charAt(0)) {
+            case 'L' -> descriptor.substring(1, descriptor.length() - 1).replace('/', '.');
+            case 'Z' -> "boolean";
+            case 'B' -> "byte";
+            case 'C' -> "char";
+            case 'S' -> "short";
+            case 'I' -> "int";
+            case 'J' -> "long";
+            case 'F' -> "float";
+            case 'D' -> "double";
+            default -> throw new IllegalArgumentException("Not the descriptor of a type: " + descriptor);
+        };
     }
 
     /**

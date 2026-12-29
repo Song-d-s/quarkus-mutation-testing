@@ -111,7 +111,7 @@ class MutationReportTest {
         Map<Mutant, Switchability> mutants = new LinkedHashMap<>();
         mutants.put(CANCEL, Switchability.SWITCHABLE);
         mutants.put(REFUND, Switchability.SWITCHABLE);
-        mutants.put(FIND, Switchability.OVERLOADED_METHOD);
+        mutants.put(FIND, Switchability.SAME_KIND_ON_CLASS);
         MutationReport report = MutationReport.of(mutants);
 
         report.add(new Entry(CANCEL, Status.SURVIVED, ""));
@@ -119,7 +119,7 @@ class MutationReportTest {
         assertThat(report.entries()).containsExactly(
                 new Entry(CANCEL, Status.SURVIVED, ""),
                 new Entry(REFUND, Status.NO_COVERAGE, ""),
-                new Entry(FIND, Status.NOT_SWITCHED, "OVERLOADED_METHOD"));
+                new Entry(FIND, Status.NOT_SWITCHED, "SAME_KIND_ON_CLASS"));
     }
 
     @Test
@@ -146,12 +146,36 @@ class MutationReportTest {
         List<Entry> entries = List.of(
                 new Entry(CANCEL, Status.KILLED, "OrderResourceTest#cancel()"),
                 new Entry(REFUND, Status.NO_COVERAGE, ""),
-                new Entry(FIND, Status.NOT_SWITCHED, "OVERLOADED_METHOD"));
+                new Entry(FIND, Status.NOT_SWITCHED, "SAME_KIND_ON_CLASS"));
         Path file = directory.resolve("mutation-testing").resolve("mutants.tsv");
 
         MutationReport.write(file, entries);
 
         assertThat(MutationReport.read(file)).isEqualTo(entries);
+    }
+
+    @Test
+    void theMutantsOfTwoOverloadsAreToldApartInTheReportAndInTheSummary(@TempDir Path directory) throws IOException {
+        Mutant byName = new Mutant("com.acme.OrderService", "find", "(Ljava/lang/String;)V",
+                "jakarta.annotation.security.RolesAllowed", ActiveMutant.ON_METHOD, true);
+        Mutant byNames = new Mutant("com.acme.OrderService", "find", "([Ljava/lang/String;I)V",
+                "jakarta.annotation.security.RolesAllowed", ActiveMutant.ON_METHOD, true);
+        List<Entry> entries = List.of(
+                new Entry(byName, Status.SURVIVED, "com.acme.OrderTest"),
+                new Entry(byNames, Status.NO_COVERAGE, ""),
+                new Entry(CANCEL, Status.KILLED, ROLLS_BACK));
+        Path file = directory.resolve("mutations.tsv");
+
+        MutationReport.write(file, entries);
+
+        assertThat(MutationReport.read(file)).isEqualTo(entries);
+        assertThat(MutationReport.read(file)).extracting(entry -> entry.mutant().name()).containsExactly(
+                "com.acme.OrderService#find(java.lang.String):jakarta.annotation.security.RolesAllowed",
+                "com.acme.OrderService#find([Ljava.lang.String;,int):jakarta.annotation.security.RolesAllowed",
+                "com.acme.OrderService#cancel:jakarta.transaction.Transactional");
+        assertThat(MutationReport.summary(entries, List.of())).contains(
+                "No test notices when OrderService#find(String) is no longer @RolesAllowed. Reached by: OrderTest",
+                "No test reaches OrderService#find(String[], int), which is @RolesAllowed.");
     }
 
     @Test
@@ -161,7 +185,7 @@ class MutationReportTest {
                 new Entry(REFUND, Status.SURVIVED, "com.acme.OrderTest; com.acme.OrderFlowTest$Lists"),
                 new Entry(FIND, Status.NO_COVERAGE, ""),
                 new Entry(REFUND, Status.UNDECIDED, COUNTS),
-                new Entry(FIND, Status.NOT_SWITCHED, "OVERLOADED_METHOD"));
+                new Entry(FIND, Status.NOT_SWITCHED, "SAME_KIND_ON_CLASS"));
 
         assertThat(MutationReport.summary(entries, List.of(COUNTS))).containsExactly(
                 "Mutation testing: 5 mutants, 1 killed, 1 survived, 1 undecided, 1 without coverage, 0 not run,"
@@ -172,7 +196,7 @@ class MutationReportTest {
                 "Not decided for parameter 0 of OrderService#refund, which is @NotBlank:"
                         + " OrderTest#countsDeliveries(int, java.lang.String) also fails without a mutant.",
                 "Not tried for OrderService#find, which is @RolesAllowed:"
-                        + " the class has more than one method with this name.",
+                        + " the class has an annotation of the same kind.",
                 "Tests that do not pass twice in the same application and so cannot decide a mutant:"
                         + " OrderTest#countsDeliveries(int, java.lang.String)");
     }
