@@ -57,6 +57,14 @@ final class OneJvmPerRun {
     }
 
     /**
+     * Whether Surefire repeats the test class in a test plan of its own, because one of its tests failed in a
+     * plan that is over.
+     */
+    static boolean isRepeated(String testClass, Path reportFile) {
+        return classesIn(FINISHED_CLASSES_PREFIX + reportFile).contains(testClass);
+    }
+
+    /**
      * Has to be called after the report is written as well, because another JVM may have joined since the
      * test class started.
      */

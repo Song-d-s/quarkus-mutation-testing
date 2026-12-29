@@ -125,6 +125,24 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
     }
 
     /**
+     * Surefire repeats a test that failed in a test plan of its own, after the plan of the run is over and
+     * {@link CurrentTestListener} ended the run. The test class then goes on with the report and the coverage
+     * of that run, as one more test class of it, and does not start them again.
+     */
+    private static void goOnWithTheRunOf(Path reportFile) {
+        if (!Files.exists(reportFile)) {
+            return;
+        }
+        synchronized (MutantInvocations.class) {
+            System.setProperty(REPORT_PROPERTY, reportFile.toString());
+            if (System.getProperty(MutantCoverage.FILE_PROPERTY) == null
+                    && System.getenv(MutantCoverage.FILE_ENVIRONMENT_VARIABLE) == null) {
+                System.setProperty(MutantCoverage.FILE_PROPERTY, coverageNextTo(reportFile).toString());
+            }
+        }
+    }
+
+    /**
      * JUnit closes what the store of its root context holds when every test class is over, which is the
      * only moment of a run of the tests in which the result is known and a failure is still reported. The
      * failure then shows up as a failed test of the engine.
@@ -199,6 +217,9 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         MutationRun run = AnnotationSupport.findAnnotation(testClass, MutationRun.class).orElseThrow();
         Path reportPath = Path.of(run.report());
         OneJvmPerRun.joinedBy(testClass.getName(), reportPath);
+        if (OneJvmPerRun.isRepeated(testClass.getName(), reportPath)) {
+            goOnWithTheRunOf(reportPath);
+        }
         if (!run.pitXml().isEmpty()) {
             System.setProperty(PIT_XML_PROPERTY, run.pitXml());
         }
