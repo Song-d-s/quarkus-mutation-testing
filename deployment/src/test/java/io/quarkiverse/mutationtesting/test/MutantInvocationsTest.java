@@ -121,6 +121,24 @@ public class MutantInvocationsTest {
     }
 
     @Test
+    public void aTestClassThatSurefireRepeatsKeepsWhatTheRunFound() throws IOException {
+        writeMutants(SAVE);
+        String javaCommand = System.getProperty("sun.java.command");
+        System.setProperty("sun.java.command", "/tmp/surefire/surefirebooter-20260101000000000_3.jar");
+        try {
+            LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                    .selectors(selectClass(FirstCase.class), selectClass(QuietCase.class)).build());
+            LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                    .selectors(selectClass(QuietCase.class)).build());
+        } finally {
+            System.setProperty("sun.java.command", javaCommand);
+        }
+
+        assertThat(MutationReport.read(Path.of(REPORT))).singleElement()
+                .extracting(Entry::mutant, Entry::status).containsExactly(SAVE, Status.KILLED);
+    }
+
+    @Test
     public void aDynamicTestKillsAMutantWithoutFailingTheRun() throws IOException {
         writeMutants(SAVE);
         SummaryGeneratingListener summary = new SummaryGeneratingListener();
@@ -329,6 +347,15 @@ public class MutantInvocationsTest {
         @Test
         void saves() {
             save(FirstCase.class);
+        }
+    }
+
+    @MutationRun(report = REPORT)
+    static class QuietCase {
+
+        @Test
+        void reachesNoMutant() {
+            call(QuietCase.class);
         }
     }
 
