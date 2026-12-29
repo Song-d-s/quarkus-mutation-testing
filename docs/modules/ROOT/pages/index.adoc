@@ -32,7 +32,7 @@ still passes, the mutant survived, and the tests would not notice the day the an
 == Installation
 
 Add the `io.quarkiverse.mutationtesting:quarkus-mutation-testing` dependency to the build file of the application.
-Only the tests use it, so the `test` scope is enough.
+Only the tests use it, so the `test` scope is enough to run the mutants with the tests.
 
 With Maven, add the following to your `pom.xml`:
 
@@ -51,6 +51,31 @@ With Gradle, add the following to your `build.gradle`:
 [source,groovy,subs=attributes+]
 ----
 testImplementation 'io.quarkiverse.mutationtesting:quarkus-mutation-testing:{project-version}'
+----
+
+Dev mode does not load an extension that only the tests depend on. For the <<dev-ui,page in the Dev UI>>, the `m` key
+of the console and the <<dev-mcp,Dev MCP tools>>, the dependency has to be one that dev mode loads as well. Neither
+of the following puts the extension in the packaged application.
+
+With Maven, use the `provided` scope in place of `test`:
+
+[source,xml,subs=attributes+]
+----
+<dependency>
+    <groupId>io.quarkiverse.mutationtesting</groupId>
+    <artifactId>quarkus-mutation-testing</artifactId>
+    <version>{project-version}</version>
+    <scope>provided</scope>
+</dependency>
+----
+
+With Gradle, add the `quarkusDev` configuration and keep `testImplementation`, because the tests do not see what is
+only in `quarkusDev`:
+
+[source,groovy,subs=attributes+]
+----
+testImplementation 'io.quarkiverse.mutationtesting:quarkus-mutation-testing:{project-version}'
+quarkusDev 'io.quarkiverse.mutationtesting:quarkus-mutation-testing:{project-version}'
 ----
 
 The extension needs Java 21 and Quarkus 3.40 or later, and the tests have to be `@QuarkusTest` classes.
@@ -177,6 +202,8 @@ cannot be switched is left out.
 [[dev-ui]]
 == The mutants in the Dev UI
 
+Dev mode needs the dependency to be more than a test dependency: see <<_installation>>.
+
 In dev mode, the card of the extension in the Dev UI has a *Mutants* page. It lists the mutants that the application
 has now, each with the result of the last run of the tests that wrote the report, such as `mvn test` or continuous
 testing with `quarkus.mutation-testing.enabled=true`. A mutant that no run tried yet has no result.
@@ -200,6 +227,7 @@ quarkus.mutation-testing.continuous-testing.enabled=true
 quarkus.mutation-testing.continuous-testing.time-budget=30s
 ----
 
+[[dev-mcp]]
 [[dev-mcp]]
 == Dev MCP tools
 
