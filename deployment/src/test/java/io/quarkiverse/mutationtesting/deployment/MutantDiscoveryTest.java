@@ -1,6 +1,7 @@
 package io.quarkiverse.mutationtesting.deployment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.lang.invoke.MethodType;
@@ -21,6 +22,7 @@ import io.quarkiverse.mutationtesting.test.discovery.OrderService;
 import io.quarkiverse.mutationtesting.test.discovery.OrderServiceTest;
 import io.quarkiverse.mutationtesting.test.discovery.Overloads;
 import io.quarkiverse.mutationtesting.test.discovery.PermittedResource;
+import io.quarkiverse.mutationtesting.test.discovery.PolicedResource;
 import io.quarkiverse.mutationtesting.test.discovery.RoleChecks;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredEndpoint;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredResource;
@@ -124,6 +126,18 @@ class MutantDiscoveryTest {
                 PACKAGE + "RoleChecks#forAnyUser:jakarta.annotation.security.RolesAllowed",
                 PACKAGE + "RoleChecks#forSomeRoles:jakarta.annotation.security.RolesAllowed",
                 PACKAGE + "RoleChecks#forSomeRoles:roles-allowed(authenticated)");
+    }
+
+    @Test
+    void repeatedPermissionsAreOneMutantAndAnAuthorizationPolicyIsListedButNotSwitched() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(PolicedResource.class),
+                MutantSelection.everything());
+
+        assertThat(found.entrySet()).extracting(entry -> entry.getKey().name(), Map.Entry::getValue).containsExactly(
+                tuple(PACKAGE + "PolicedResource#open:io.quarkus.vertx.http.security.AuthorizationPolicy",
+                        Switchability.NO_SWITCH_FOR_ANNOTATION),
+                tuple(PACKAGE + "PolicedResource#readAndAudit:io.quarkus.security.PermissionsAllowed$List",
+                        Switchability.SWITCHABLE));
     }
 
     @Test

@@ -59,6 +59,11 @@ public class SwitchableSecurityCheckTest {
     }
 
     @Test
+    public void activeMutantRemovesTheCheckOfRepeatedPermissionsAllowed() {
+        assertMutantOpensOnlyItsMethod("permittedTwice", PermissionsAllowed.List.class);
+    }
+
+    @Test
     public void mutantOfAnAnnotationThatIsNotASecurityAnnotationLeavesTheCheckInPlace() {
         System.setProperty(ActiveMutant.PROPERTY, GuardedResource.class.getName() + "#admin:" + GET.class.getName());
 
@@ -117,6 +122,14 @@ public class SwitchableSecurityCheckTest {
         @PermissionsAllowed("read")
         public String permitted() {
             return "permitted";
+        }
+
+        @GET
+        @Path("/permittedTwice")
+        @PermissionsAllowed("read")
+        @PermissionsAllowed("audit")
+        public String permittedTwice() {
+            return "permitted twice";
         }
     }
 }

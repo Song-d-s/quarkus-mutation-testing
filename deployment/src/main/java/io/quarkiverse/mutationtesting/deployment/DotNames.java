@@ -40,6 +40,8 @@ final class DotNames {
     static final DotName AUTHENTICATED = DotName.createSimple(Authenticated.class);
     static final DotName PERMISSIONS_ALLOWED = DotName.createSimple(PermissionsAllowed.class);
     static final DotName PERMISSIONS_ALLOWED_LIST = DotName.createSimple(PermissionsAllowed.List.class);
+    static final DotName AUTHORIZATION_POLICY = DotName
+            .createSimple("io.quarkus.vertx.http.security.AuthorizationPolicy");
     static final DotName STRING_PERMISSION = DotName.createSimple(StringPermission.class);
     static final DotName PERMISSION_CHECKER = DotName.createSimple(PermissionChecker.class);
     static final DotName SECURITY_IDENTITY = DotName.createSimple(SecurityIdentity.class);
