@@ -1,5 +1,5 @@
 name: Mutation Testing
-description: "Mutation testing for Quarkus applications that removes annotations Quarkus resolves at build time (such as @RolesAllowed, @Transactional and validation constraints) and checks that a test notices."
+description: "Mutation testing for Quarkus applications that removes annotations Quarkus resolves at build time (such as @RolesAllowed, @Transactional and validation constraints), or drops the roles of @RolesAllowed, and checks that a test notices."
 metadata:
   keywords:
     - mutation-testing

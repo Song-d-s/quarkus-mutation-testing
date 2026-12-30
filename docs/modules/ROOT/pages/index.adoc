@@ -25,9 +25,10 @@ public List<Order> orders() {
 A test that calls `/orders` as an administrator and expects `200` passes with the annotation, and still passes when
 somebody deletes it. Nothing in the test suite says that the resource is now open to everybody.
 
-An annotation mutant is the application with one of these annotations taken away. The extension runs the tests with
-each mutant. When a test fails, the mutant is killed, which means the tests check that annotation. When every test
-still passes, the mutant survived, and the tests would not notice the day the annotation is removed by mistake.
+An annotation mutant is the application with one of these annotations taken away, or with the roles of `@RolesAllowed`
+dropped. The extension runs the tests with each mutant. When a test fails, the mutant is killed, which means the tests
+check that annotation. When every test still passes, the mutant survived, and the tests would not notice the day the
+annotation is removed by mistake.
 
 == Installation
 
@@ -498,10 +499,10 @@ https://pitest.org[PIT] changes the body of a method, for example a condition or
 the tests of a Quarkus application. It does not cover the annotations that Quarkus resolves when it builds the
 application, such as the ones above.
 
-By default this extension does the opposite: it leaves the code of the methods alone and only takes away annotations
-and HTTP permissions. With `quarkus.mutation-testing.mutators.method-body=true` it also replaces whole method bodies,
-but not the conditions or return values inside them as PIT does. The two answer different questions and can be used in
-the same project.
+By default this extension does the opposite: it leaves the code of the methods alone. It takes away annotations and
+HTTP permissions, and drops the roles of `@RolesAllowed`. With `quarkus.mutation-testing.mutators.method-body=true` it
+also replaces whole method bodies, but not the conditions or return values inside them as PIT does. The two answer
+different questions and can be used in the same project.
 
 To run PIT inside `@QuarkusTest` and merge its `mutations.xml` into this extension's `mutations.xml`, add
 `pitest-maven` with JUnit 5 support, `XML` output, and a longer timeout for Quarkus startup:
