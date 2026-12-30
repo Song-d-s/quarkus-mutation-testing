@@ -21,6 +21,13 @@ public enum Switchability {
     SAME_KIND_ON_CLASS("the class has an annotation of the same kind"),
 
     /**
+     * The constraint carries other constraints, as one for a code that is {@code @NotBlank} and has a
+     * {@code @Size}. A violation names one of those, so it cannot be told from the one of the same constraint written next to
+     * it.
+     */
+    MADE_OF_OTHER_CONSTRAINTS("the constraint is made of other constraints, and a violation names one of those"),
+
+    /**
      * The class is a WebSockets Next endpoint. Its security annotation does not secure its methods: it is checked
      * once, when the connection is opened, and that check is not one of the checks that are switched.
      */

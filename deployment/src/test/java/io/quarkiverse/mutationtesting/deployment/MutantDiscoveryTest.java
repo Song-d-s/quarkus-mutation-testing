@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.jboss.jandex.DotName;
 import org.jboss.jandex.Index;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,9 @@ import io.quarkiverse.mutationtesting.test.discovery.PolicedResource;
 import io.quarkiverse.mutationtesting.test.discovery.RoleChecks;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredEndpoint;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredResource;
+import io.quarkiverse.mutationtesting.test.discovery.ShortSku;
+import io.quarkiverse.mutationtesting.test.discovery.Sku;
+import io.quarkiverse.mutationtesting.test.discovery.Stock;
 import io.quarkiverse.mutationtesting.test.discovery.TransactionalService;
 
 class MutantDiscoveryTest {
@@ -138,6 +143,24 @@ class MutantDiscoveryTest {
                         Switchability.NO_SWITCH_FOR_ANNOTATION),
                 tuple(PACKAGE + "PolicedResource#readAndAudit:io.quarkus.security.PermissionsAllowed$List",
                         Switchability.SWITCHABLE));
+    }
+
+    @Test
+    void theConstraintsThatHibernateValidatorFoundAreMutatedAndSwitchedUnlessTheyAreMadeOfOthers() throws IOException {
+        String hibernate = "org.hibernate.validator.constraints.";
+        KnownConstraints constraints = KnownConstraints.of(Set.of(DotName.createSimple(Sku.class),
+                DotName.createSimple(ShortSku.class), DotName.createSimple(hibernate + "Length")),
+                Index.of(Sku.class, ShortSku.class));
+
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(Stock.class), MutantSelection.everything(),
+                constraints);
+
+        assertThat(found.entrySet()).extracting(entry -> entry.getKey().name(), Map.Entry::getValue).containsExactly(
+                tuple(PACKAGE + "Stock#add:" + PACKAGE + "Sku@0", Switchability.SWITCHABLE),
+                tuple(PACKAGE + "Stock#add:" + PACKAGE + "ShortSku@1", Switchability.MADE_OF_OTHER_CONSTRAINTS),
+                tuple(PACKAGE + "Stock#add:" + hibernate + "Length@2", Switchability.SWITCHABLE),
+                tuple(PACKAGE + "Stock#unit:" + PACKAGE + "Sku@field", Switchability.SWITCHABLE));
+        assertThat(MutantDiscovery.mutants(Index.of(Stock.class), MutantSelection.everything())).isEmpty();
     }
 
     @Test

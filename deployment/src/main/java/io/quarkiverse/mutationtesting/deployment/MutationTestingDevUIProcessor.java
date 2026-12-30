@@ -23,6 +23,7 @@ import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.annotations.BuildSteps;
 import io.quarkus.deployment.annotations.Produce;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
+import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.ServiceStartBuildItem;
 import io.quarkus.deployment.console.ConsoleCommand;
 import io.quarkus.deployment.console.ConsoleInstalledBuildItem;
@@ -33,6 +34,7 @@ import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
 import io.quarkus.devui.spi.buildtime.BuildTimeActionBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.devui.spi.page.Page;
+import io.quarkus.hibernate.validator.spi.BeanValidationAnnotationsBuildItem;
 
 @BuildSteps(onlyIf = IsLocalDevelopment.class)
 class MutationTestingDevUIProcessor {
@@ -45,11 +47,13 @@ class MutationTestingDevUIProcessor {
     void showTheMutants(MutationTestingBuildTimeConfig config, Capabilities capabilities,
             ApplicationArchivesBuildItem archives, BeanDiscoveryFinishedBuildItem beanDiscovery,
             ValidationPhaseBuildItem validationPhase, OutputTargetBuildItem outputTarget,
+            CombinedIndexBuildItem combinedIndex, Optional<BeanValidationAnnotationsBuildItem> constraints,
             BuildProducer<CardPageBuildItem> cards,
             BuildProducer<BuildTimeActionBuildItem> actions) {
         MutantSelection selection = MutantSelection.of(config);
         MutatedArchives mutated = MutatedArchives.of(archives);
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection);
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection,
+                KnownConstraints.of(constraints, combinedIndex.getIndex()));
         mutants.putAll(InterceptorBindingDiscovery.mutants(mutated.index(), validationPhase.getContext(), selection));
         mutants.putAll(MethodBodyDiscovery.mutants(mutated.index(), beanDiscovery.getBeans(), selection));
         if (config.mutators().security() && capabilities.isPresent(Capability.VERTX_HTTP)) {
@@ -130,9 +134,11 @@ class MutationTestingDevUIProcessor {
 
     @BuildStep
     TestListenerBuildItem continuousTestingListener(MutationTestingBuildTimeConfig config,
-            ApplicationArchivesBuildItem archives) {
+            ApplicationArchivesBuildItem archives, CombinedIndexBuildItem combinedIndex,
+            Optional<BeanValidationAnnotationsBuildItem> constraints) {
         MutatedArchives mutated = MutatedArchives.of(archives);
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), MutantSelection.of(config));
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), MutantSelection.of(config),
+                KnownConstraints.of(constraints, combinedIndex.getIndex()));
         Map<Mutant, String> suppressed = MutantSuppressions.find(mutated.index(), mutants.keySet(), config);
         Set<String> switchableClasses = new LinkedHashSet<>();
         for (Map.Entry<Mutant, Switchability> entry : mutants.entrySet()) {

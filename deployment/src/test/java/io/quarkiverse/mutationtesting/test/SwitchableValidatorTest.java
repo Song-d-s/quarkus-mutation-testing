@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
+import io.quarkiverse.mutationtesting.test.discovery.Sku;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.RestAssured;
 
@@ -33,7 +34,8 @@ public class SwitchableValidatorTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(ValidatedResource.class, Registry.class, Item.class,
-                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class))
+                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class, Shelf.class, Sku.class,
+                    Sku.Check.class))
             .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
@@ -121,6 +123,20 @@ public class SwitchableValidatorTest {
     }
 
     @Test
+    public void activeMutantRemovesAConstraintThatTheApplicationDefines() {
+        assertThatThrownBy(() -> registry.shelve("nails")).isInstanceOf(ConstraintViolationException.class);
+        assertThat(validator.validate(new Shelf("nails"))).hasSize(1);
+
+        switchOn(Registry.class, "shelve", Sku.class, 0);
+        assertThat(registry.shelve("nails")).isEqualTo("nails");
+        assertThat(validator.validate(new Shelf("nails"))).hasSize(1);
+
+        switchOnField(Shelf.class, "unit", Sku.class);
+        assertThat(validator.validate(new Shelf("nails"))).isEmpty();
+        assertThatThrownBy(() -> registry.shelve("nails")).isInstanceOf(ConstraintViolationException.class);
+    }
+
+    @Test
     public void activeMutantRemovesFieldConstraintValidatedDirectlyAndViaMethodParameter() {
         Shipment invalidReference = new Shipment("", new Item("book"));
         assertThat(validator.validate(invalidReference)).hasSize(1);
@@ -203,6 +219,20 @@ public class SwitchableValidatorTest {
 
         public String ship(@Valid Shipment shipment) {
             return shipment.reference;
+        }
+
+        public String shelve(@Sku String unit) {
+            return unit;
+        }
+    }
+
+    public static class Shelf {
+
+        @Sku
+        public String unit;
+
+        public Shelf(String unit) {
+            this.unit = unit;
         }
     }
 

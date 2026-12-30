@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import jakarta.validation.constraints.NotNull;
-
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.ClassInfo;
@@ -25,8 +23,6 @@ import io.quarkiverse.mutationtesting.runtime.Switchability;
  * Finds the annotation mutants of the indexed classes and decides which of them can be switched at run time.
  */
 final class MutantDiscovery {
-
-    private static final String CONSTRAINTS_PACKAGE = NotNull.class.getPackageName();
 
     private static final String CONSTRUCTOR = "<init>";
 
@@ -57,6 +53,14 @@ final class MutantDiscovery {
      * The selected mutants of the application classes, in a stable order. Test classes are not mutated.
      */
     static Map<Mutant, Switchability> mutants(IndexView index, MutantSelection selection) {
+        return mutants(index, selection, KnownConstraints.ofJakartaValidation());
+    }
+
+    /**
+     * @param constraints which annotations are constraints, when the application has more than the ones of
+     *        Jakarta Validation
+     */
+    static Map<Mutant, Switchability> mutants(IndexView index, MutantSelection selection, KnownConstraints constraints) {
         List<Mutant> found = new ArrayList<>();
         for (ClassInfo declaring : index.getKnownClasses()) {
             if (isPartOfATestClass(index, declaring) || !selection.selects(declaring.name().toString())) {
@@ -81,7 +85,7 @@ final class MutantDiscovery {
                 for (FieldInfo field : declaring.fields()) {
                     for (AnnotationInstance annotation : field.annotations()) {
                         if (annotation.runtimeVisible()
-                                && (DotNames.VALID.equals(annotation.name()) || isConstraint(annotation.name()))) {
+                                && (DotNames.VALID.equals(annotation.name()) || constraints.isConstraint(annotation.name()))) {
                             found.add(new Mutant(declaring.name().toString(), field.name(), field.type().descriptor(),
                                     annotation.name().toString(), ActiveMutant.ON_FIELD));
                         }
@@ -93,7 +97,7 @@ final class MutantDiscovery {
                     continue;
                 }
                 for (AnnotationInstance annotation : method.annotations()) {
-                    if (annotation.runtimeVisible() && isMutated(annotation.name(), selection)
+                    if (annotation.runtimeVisible() && isMutated(annotation.name(), selection, constraints)
                             && !RecordComponentCopies.isCopy(annotation)) {
                         addMutant(found, method, annotation);
                     }
@@ -103,7 +107,7 @@ final class MutantDiscovery {
         found.sort(STABLE_ORDER);
         Map<Mutant, Switchability> mutants = new LinkedHashMap<>();
         for (Mutant mutant : found) {
-            mutants.put(mutant, switchability(index, mutant));
+            mutants.put(mutant, switchability(index, mutant, constraints));
         }
         return mutants;
     }
@@ -183,10 +187,10 @@ final class MutantDiscovery {
         return !method.isSynthetic() && !method.isBridge();
     }
 
-    private static boolean isMutated(DotName annotation, MutantSelection selection) {
+    private static boolean isMutated(DotName annotation, MutantSelection selection, KnownConstraints constraints) {
         return selection.security() && isSecurity(annotation)
                 || selection.transaction() && DotNames.TRANSACTIONAL.equals(annotation)
-                || selection.validation() && (DotNames.VALID.equals(annotation) || isConstraint(annotation));
+                || selection.validation() && (DotNames.VALID.equals(annotation) || constraints.isConstraint(annotation));
     }
 
     /**
@@ -197,11 +201,7 @@ final class MutantDiscovery {
         return SECURITY_ON_METHOD.contains(annotation) || DotNames.AUTHORIZATION_POLICY.equals(annotation);
     }
 
-    private static boolean isConstraint(DotName annotation) {
-        return CONSTRAINTS_PACKAGE.equals(annotation.packagePrefix());
-    }
-
-    private static Switchability switchability(IndexView index, Mutant mutant) {
+    private static Switchability switchability(IndexView index, Mutant mutant, KnownConstraints constraints) {
         boolean dropsTheRoles = ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation());
         DotName annotation = dropsTheRoles ? DotNames.ROLES_ALLOWED : DotName.createSimple(mutant.annotation());
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
@@ -215,17 +215,17 @@ final class MutantDiscovery {
                     : Switchability.NO_SWITCH_FOR_ANNOTATION;
         }
         if (mutant.parameterIndex() == ActiveMutant.ON_FIELD) {
-            return DotNames.VALID.equals(annotation) || isConstraint(annotation) && !mutant.annotation().contains("$")
-                    ? Switchability.SWITCHABLE
-                    : Switchability.NO_SWITCH_FOR_ANNOTATION;
+            return DotNames.VALID.equals(annotation) ? Switchability.SWITCHABLE
+                    : ofAConstraint(annotation, constraints);
         }
         boolean onMethod = mutant.parameterIndex() == ActiveMutant.ON_METHOD;
         boolean security = onMethod && SECURITY_ON_METHOD.contains(annotation);
         boolean transaction = onMethod && DotNames.TRANSACTIONAL.equals(annotation);
-        boolean validation = DotNames.VALID.equals(annotation)
-                || isConstraint(annotation) && !mutant.annotation().contains("$");
-        if (!security && !transaction && !validation) {
-            return Switchability.NO_SWITCH_FOR_ANNOTATION;
+        if (!security && !transaction && !DotNames.VALID.equals(annotation)) {
+            Switchability ofAConstraint = ofAConstraint(annotation, constraints);
+            if (ofAConstraint != Switchability.SWITCHABLE) {
+                return ofAConstraint;
+            }
         }
         if (CONSTRUCTOR.equals(mutant.methodName())) {
             return Switchability.NO_SWITCH_FOR_ANNOTATION;
@@ -234,5 +234,15 @@ final class MutantDiscovery {
         return security && !dropsTheRoles && ClassSecurity.dependsOnTheMethod(index, declaring)
                 ? Switchability.SAME_KIND_ON_CLASS
                 : Switchability.SWITCHABLE;
+    }
+
+    /**
+     * A constraint that is repeated is in the {@code List} that is nested in it, which is not switched.
+     */
+    private static Switchability ofAConstraint(DotName annotation, KnownConstraints constraints) {
+        if (!constraints.isConstraint(annotation) || annotation.toString().contains("$")) {
+            return Switchability.NO_SWITCH_FOR_ANNOTATION;
+        }
+        return constraints.isMadeOfOthers(annotation) ? Switchability.MADE_OF_OTHER_CONSTRAINTS : Switchability.SWITCHABLE;
     }
 }

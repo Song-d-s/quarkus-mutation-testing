@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ElementKind;
 import jakarta.validation.Path;
-import jakarta.validation.constraints.NotNull;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant.FieldMutant;
 
@@ -31,7 +31,6 @@ import io.quarkiverse.mutationtesting.runtime.ActiveMutant.FieldMutant;
 final class SwitchableFieldValidation {
 
     private static final String VALID = "jakarta.validation.Valid";
-    private static final String CONSTRAINTS_PACKAGE = NotNull.class.getPackageName();
 
     private static final Map<Class<?>, List<ValidatedField>> VALIDATED_FIELDS = new ConcurrentHashMap<>();
 
@@ -297,7 +296,7 @@ final class SwitchableFieldValidation {
                     String name = annotation.annotationType().getName();
                     if (VALID.equals(name)) {
                         hasValid = true;
-                    } else if (CONSTRAINTS_PACKAGE.equals(annotation.annotationType().getPackageName())) {
+                    } else if (annotation.annotationType().isAnnotationPresent(Constraint.class)) {
                         hasConstraint = true;
                     }
                 }
@@ -314,7 +313,7 @@ final class SwitchableFieldValidation {
     private static boolean hasValidatedAnnotation(Field field) {
         for (Annotation annotation : field.getAnnotations()) {
             String name = annotation.annotationType().getName();
-            if (VALID.equals(name) || CONSTRAINTS_PACKAGE.equals(annotation.annotationType().getPackageName())) {
+            if (VALID.equals(name) || annotation.annotationType().isAnnotationPresent(Constraint.class)) {
                 return true;
             }
         }

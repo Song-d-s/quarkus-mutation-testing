@@ -69,6 +69,7 @@ import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
+import io.quarkus.hibernate.validator.spi.BeanValidationAnnotationsBuildItem;
 import io.quarkus.resteasy.reactive.spi.ContainerResponseFilterBuildItem;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.security.spi.ClassSecurityCheckStorageBuildItem;
@@ -319,7 +320,7 @@ class MutationTestingProcessor {
     void repeatTestClassesForTheMutants(MutationTestingBuildTimeConfig config, Capabilities capabilities,
             ApplicationArchivesBuildItem archives, CombinedIndexBuildItem combinedIndex,
             BeanDiscoveryFinishedBuildItem beanDiscovery, ValidationPhaseBuildItem validationPhase,
-            OutputTargetBuildItem outputTarget,
+            OutputTargetBuildItem outputTarget, Optional<BeanValidationAnnotationsBuildItem> constraints,
             BuildProducer<GeneratedResourceBuildItem> resources,
             BuildProducer<BytecodeTransformerBuildItem> transformers) {
         if (!config.enabled()) {
@@ -328,7 +329,8 @@ class MutationTestingProcessor {
         Path projectDirectory = outputTarget.getOutputDirectory().toAbsolutePath().getParent();
         MutatedArchives mutated = MutatedArchives.of(archives);
         MutantSelection selection = MutantSelection.of(config, mutated.moduleDirectories(projectDirectory));
-        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection);
+        Map<Mutant, Switchability> mutants = MutantDiscovery.mutants(mutated.index(), selection,
+                KnownConstraints.of(constraints, combinedIndex.getIndex()));
         mutants.putAll(InterceptorBindingDiscovery.mutants(mutated.index(), validationPhase.getContext(), selection));
         mutants.putAll(MethodBodyDiscovery.mutants(mutated.index(), beanDiscovery.getBeans(), selection));
         if (config.mutators().security() && capabilities.isPresent(Capability.VERTX_HTTP)) {

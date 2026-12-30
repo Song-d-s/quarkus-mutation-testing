@@ -103,7 +103,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether `@Valid` and the constraints of Jakarta Validation are mutated.
+Whether `@Valid` and the constraints are mutated: the ones of Jakarta Validation, the ones of Hibernate Validator and the ones that the application defines.
 
 
 ifdef::add-copy-button-to-env-var[]
