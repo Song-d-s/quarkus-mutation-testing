@@ -450,6 +450,27 @@ endif::add-copy-button-to-env-var[]
 |boolean
 |`+++false+++`
 
+a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-repeated-tests]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-repeated-tests[`+++quarkus.mutation-testing.repeated-tests+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++quarkus.mutation-testing.repeated-tests+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Which tests of a class run again with a mutant: `reaching` runs the ones that reached the method of the mutant, and stops at the first of them that fails; `all` runs every test of the class. A class whose tests run in an order that it sets, with `@TestMethodOrder`, always runs all of them.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QUARKUS_MUTATION_TESTING_REPEATED_TESTS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QUARKUS_MUTATION_TESTING_REPEATED_TESTS+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`reaching`, `all`
+|`+++reaching+++`
+
 a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-continuous-testing-enabled]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-continuous-testing-enabled[`+++quarkus.mutation-testing.continuous-testing.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++quarkus.mutation-testing.continuous-testing.enabled+++[]

@@ -20,8 +20,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.ClassOrderer;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.platform.launcher.core.LauncherConfig;
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
 import org.junit.platform.launcher.core.LauncherFactory;
@@ -330,6 +332,39 @@ public class MutantInvocationsTest {
     }
 
     @Test
+    public void withAMutantOnlyTheTestsThatReachItRunAndOnlyUntilOneOfThemFails() throws IOException {
+        writeMutants(SAVE);
+        LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                .selectors(selectClass(ThreeTestsCase.class)).build());
+
+        assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith(SAVE.name())).hasSize(1);
+        assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith("without a mutant")).hasSize(3 + 2);
+        assertThat(MutationReport.read(Path.of(REPORT))).singleElement()
+                .satisfies(entry -> assertThat(entry.status()).isEqualTo(Status.KILLED));
+
+        resetState();
+        writeMutants(SAVE);
+        killSave = false;
+        LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                .selectors(selectClass(ThreeTestsCase.class)).build());
+
+        assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith(SAVE.name())).hasSize(2);
+    }
+
+    @Test
+    public void aClassThatSetsTheOrderOfItsTestsOrAsksForEveryTestRepeatsAllOfThem() throws IOException {
+        for (Class<?> testClass : List.of(OrderedCase.class, EveryTestCase.class)) {
+            resetState();
+            writeMutants(SAVE);
+            LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                    .selectors(selectClass(testClass)).build());
+
+            assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith(SAVE.name())).hasSize(3);
+            assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith("without a mutant")).hasSize(3 + 3);
+        }
+    }
+
+    @Test
     public void failsRunWhenNonRepeatableTestsAreConfiguredToFail() throws IOException {
         writeMutants(SAVE);
         killSave = false;
@@ -454,6 +489,34 @@ public class MutantInvocationsTest {
                 fail("Intermittent single-run failure");
             }
         }
+    }
+
+    @MutationRun(report = REPORT)
+    static class ThreeTestsCase {
+
+        @Test
+        void saves() {
+            save(getClass());
+        }
+
+        @Test
+        void savesOnceMore() {
+            save(getClass());
+        }
+
+        @Test
+        void reachesNothing() {
+            call(getClass());
+        }
+    }
+
+    @MutationRun(report = REPORT)
+    @TestMethodOrder(MethodOrderer.MethodName.class)
+    static class OrderedCase extends ThreeTestsCase {
+    }
+
+    @MutationRun(report = REPORT, repeatEveryTest = true)
+    static class EveryTestCase extends ThreeTestsCase {
     }
 
     @MutationRun(report = REPORT, nonRepeatableTests = "fail")
