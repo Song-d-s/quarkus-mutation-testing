@@ -14,10 +14,12 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.FieldInfo;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
+import org.jboss.jandex.Type;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
 import io.quarkiverse.mutationtesting.runtime.Mutant;
 import io.quarkiverse.mutationtesting.runtime.Switchability;
+import io.quarkiverse.mutationtesting.runtime.TypeArguments;
 
 /**
  * Finds the annotation mutants of the indexed classes and decides which of them can be switched at run time.
@@ -84,11 +86,15 @@ final class MutantDiscovery {
             if (selection.validation()) {
                 for (FieldInfo field : declaring.fields()) {
                     for (AnnotationInstance annotation : field.annotations()) {
-                        if (annotation.runtimeVisible()
+                        if (annotation.runtimeVisible() && annotation.target().kind() == AnnotationTarget.Kind.FIELD
                                 && (DotNames.VALID.equals(annotation.name()) || constraints.isConstraint(annotation.name()))) {
                             found.add(new Mutant(declaring.name().toString(), field.name(), field.type().descriptor(),
                                     annotation.name().toString(), ActiveMutant.ON_FIELD));
                         }
+                    }
+                    for (String onATypeArgument : onTheTypeArguments(field.type(), constraints)) {
+                        found.add(new Mutant(declaring.name().toString(), field.name(), field.type().descriptor(),
+                                onATypeArgument, ActiveMutant.ON_FIELD));
                     }
                 }
             }
@@ -100,6 +106,16 @@ final class MutantDiscovery {
                     if (annotation.runtimeVisible() && isMutated(annotation.name(), selection, constraints)
                             && !RecordComponentCopies.isCopy(annotation)) {
                         addMutant(found, method, annotation);
+                    }
+                }
+                if (selection.validation() && !RecordComponentCopies.hasTheTypesOfTheComponents(method)) {
+                    for (int parameter = ActiveMutant.ON_METHOD; parameter < method.parametersCount(); parameter++) {
+                        Type type = parameter == ActiveMutant.ON_METHOD ? method.returnType()
+                                : method.parameterType(parameter);
+                        for (String onATypeArgument : onTheTypeArguments(type, constraints)) {
+                            found.add(new Mutant(declaring.name().toString(), method.name(), method.descriptor(),
+                                    onATypeArgument, parameter, isOverloaded(method)));
+                        }
                     }
                 }
             }
@@ -146,6 +162,38 @@ final class MutantDiscovery {
         if (hasRolesToDrop(annotation)) {
             mutants.add(new Mutant(method.declaringClass().name().toString(), method.name(), method.descriptor(),
                     ActiveMutant.ANY_USER_FOR_ROLES, parameterIndex, isOverloaded(method)));
+        }
+    }
+
+    /**
+     * The constraints and {@code @Valid} that are written on the type arguments of the type, which are about
+     * the elements that a value of the type holds, each with the indexes of the type arguments that lead to it.
+     * <p>
+     * A violation of an element of an {@code Optional} is told like one of the {@code Optional} itself, with
+     * nothing that says which of the two it is, so its type arguments are left out.
+     */
+    private static List<String> onTheTypeArguments(Type type, KnownConstraints constraints) {
+        List<String> found = new ArrayList<>();
+        addOnTheTypeArguments(type, new ArrayList<>(), constraints, found);
+        return found;
+    }
+
+    private static void addOnTheTypeArguments(Type type, List<Integer> indexes, KnownConstraints constraints,
+            List<String> found) {
+        if (type.kind() != Type.Kind.PARAMETERIZED_TYPE || DotNames.JAVA_UTIL_OPTIONAL.equals(type.name())) {
+            return;
+        }
+        List<Type> arguments = type.asParameterizedType().arguments();
+        for (int index = 0; index < arguments.size(); index++) {
+            indexes.add(index);
+            for (AnnotationInstance annotation : arguments.get(index).annotations()) {
+                if (annotation.runtimeVisible()
+                        && (DotNames.VALID.equals(annotation.name()) || constraints.isConstraint(annotation.name()))) {
+                    found.add(TypeArguments.of(annotation.name().toString(), indexes));
+                }
+            }
+            addOnTheTypeArguments(arguments.get(index), indexes, constraints, found);
+            indexes.remove(indexes.size() - 1);
         }
     }
 
@@ -203,7 +251,8 @@ final class MutantDiscovery {
 
     private static Switchability switchability(IndexView index, Mutant mutant, KnownConstraints constraints) {
         boolean dropsTheRoles = ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation());
-        DotName annotation = dropsTheRoles ? DotNames.ROLES_ALLOWED : DotName.createSimple(mutant.annotation());
+        DotName annotation = dropsTheRoles ? DotNames.ROLES_ALLOWED
+                : DotName.createSimple(TypeArguments.annotationOf(mutant.annotation()));
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
             if (SECURITY_ON_METHOD.contains(annotation)) {
                 AnnotationInstance endpoint = index.getClassByName(mutant.className())

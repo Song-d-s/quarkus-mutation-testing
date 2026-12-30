@@ -223,6 +223,24 @@ class MutationReportTest {
     }
 
     @Test
+    void theSummaryNamesTheTypeArgumentThatAnAnnotationIsOn() {
+        Mutant ofTheElements = new Mutant("com.acme.OrderService", "refund", "(Ljava/util/List;)V",
+                "jakarta.validation.constraints.NotBlank<0>", 0);
+        Mutant ofTheField = new Mutant("com.acme.Order", "lines", "Ljava/util/Map;", "jakarta.validation.Valid<1,0>",
+                ActiveMutant.ON_FIELD);
+        List<Entry> entries = List.of(
+                new Entry(ofTheElements, Status.SURVIVED, "com.acme.OrderTest"),
+                new Entry(ofTheField, Status.NO_COVERAGE, ""));
+
+        assertThat(MutationReport.summary(entries, List.of())).containsExactly(
+                "Mutation testing: 2 mutants, 0 killed, 1 survived, 0 undecided, 1 without coverage, 0 not run,"
+                        + " 0 not switched",
+                "No test notices when type argument <0> of parameter 0 of OrderService#refund is no longer @NotBlank."
+                        + " Reached by: OrderTest",
+                "No test reaches type argument <1,0> of field Order#lines, which is @Valid.");
+    }
+
+    @Test
     void theMutantThatDropsTheRolesIsDescribedAsAuthenticatedInTheirPlace() {
         Mutant ofTheMethod = new Mutant("com.acme.OrderService", "find", "()V", ActiveMutant.ANY_USER_FOR_ROLES,
                 ActiveMutant.ON_METHOD);

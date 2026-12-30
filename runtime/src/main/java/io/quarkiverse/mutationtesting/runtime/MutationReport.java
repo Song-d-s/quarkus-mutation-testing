@@ -321,7 +321,11 @@ public final class MutationReport {
             count[entry.status().ordinal()]++;
             Mutant mutant = entry.mutant();
             boolean dropsTheRoles = ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation());
-            String annotation = dropsTheRoles ? AUTHENTICATED_FOR_ROLES : "@" + simpleName(mutant.annotation());
+            String annotation = dropsTheRoles ? AUTHENTICATED_FOR_ROLES
+                    : "@" + simpleName(TypeArguments.annotationOf(mutant.annotation()));
+            List<Integer> typeArguments = TypeArguments.indexesOf(mutant.annotation());
+            String typeArgument = typeArguments.isEmpty() ? ""
+                    : "type argument " + TypeArguments.of("", typeArguments) + " of ";
             String whichIs = dropsTheRoles ? ", with " : ", which is ";
             int parameterIndex = mutant.parameterIndex();
             boolean onConfig = parameterIndex == ActiveMutant.ON_CONFIG;
@@ -343,14 +347,18 @@ public final class MutationReport {
                 place = method;
                 noCoverageSubject = method + whichIs;
             } else if (parameterIndex == ActiveMutant.ON_FIELD) {
-                place = "field " + method;
+                place = typeArgument + "field " + method;
                 noCoverageSubject = place + ", which is ";
             } else if (parameterIndex == ActiveMutant.ON_METHOD) {
-                place = method;
-                noCoverageSubject = method + whichIs;
-            } else {
+                place = typeArguments.isEmpty() ? method : typeArgument + "the return type of " + method;
+                noCoverageSubject = typeArguments.isEmpty() ? method + whichIs
+                        : method + ", where " + typeArgument + "the return type is ";
+            } else if (typeArguments.isEmpty()) {
                 place = "parameter " + parameterIndex + " of " + method;
                 noCoverageSubject = method + ", whose parameter " + parameterIndex + " is ";
+            } else {
+                place = typeArgument + "parameter " + parameterIndex + " of " + method;
+                noCoverageSubject = method + ", where " + typeArgument + "parameter " + parameterIndex + " is ";
             }
             List<String> tests = new ArrayList<>();
             for (String test : split(entry.detail())) {

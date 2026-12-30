@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import io.quarkiverse.mutationtesting.deployment.MutantSources.MethodSource;
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
 import io.quarkiverse.mutationtesting.runtime.Mutant;
+import io.quarkiverse.mutationtesting.runtime.TypeArguments;
 
 /**
  * Where the mutants are in the text of the sources, for a report that shows them in place.
@@ -128,13 +129,14 @@ final class MutantLocations {
     private static Span annotation(List<String> source, Mutant mutant, int declaration, int searchFrom) {
         Pattern use = Pattern.compile("@(?:[\\w.]+\\.)?" + Pattern.quote(nameInTheSource(mutant.annotation())) + "\\b");
         boolean ofParameter = mutant.parameterIndex() >= 0;
+        boolean onATypeArgument = !TypeArguments.indexesOf(mutant.annotation()).isEmpty();
         if (ofParameter) {
             Matcher name = Pattern.compile("\\b" + Pattern.quote(mutant.methodName()) + "\\s*\\(")
                     .matcher(source.get(declaration - 1));
             int after = name.find() ? name.end() : 0;
             for (int line = declaration; line <= searchFrom; line++) {
                 Matcher matcher = use.matcher(source.get(line - 1));
-                if (matcher.find(line == declaration ? after : 0)) {
+                if (find(matcher, source.get(line - 1), line == declaration ? after : 0, onATypeArgument)) {
                     return ending(source, line, matcher.start(), matcher.end());
                 }
             }
@@ -148,11 +150,35 @@ final class MutantLocations {
                 return null;
             }
             Matcher matcher = use.matcher(text);
-            if (matcher.find()) {
+            if (find(matcher, text, 0, onATypeArgument)) {
                 return ending(source, line, matcher.start(), matcher.end());
             }
         }
         return null;
+    }
+
+    /**
+     * An annotation on a type argument is between the angle brackets of a type, and the one on the element
+     * itself is before the type. A line that has only one of the two has the one of the element.
+     */
+    private static boolean find(Matcher use, String text, int from, boolean onATypeArgument) {
+        boolean found = use.find(from);
+        while (found && isBetweenAngleBrackets(text, use.start()) != onATypeArgument) {
+            found = use.find();
+        }
+        return found || !onATypeArgument && use.find(from);
+    }
+
+    private static boolean isBetweenAngleBrackets(String text, int column) {
+        int open = 0;
+        for (int at = 0; at < column; at++) {
+            if (text.charAt(at) == '<') {
+                open++;
+            } else if (text.charAt(at) == '>' && open > 0) {
+                open--;
+            }
+        }
+        return open > 0;
     }
 
     /**
@@ -187,7 +213,8 @@ final class MutantLocations {
      * A repeated annotation is written as the one that it holds, and a nested one with or without the class
      * around it.
      */
-    private static String nameInTheSource(String annotation) {
+    private static String nameInTheSource(String mutated) {
+        String annotation = TypeArguments.annotationOf(mutated);
         String name = ActiveMutant.ANY_USER_FOR_ROLES.equals(annotation) ? "RolesAllowed"
                 : annotation.endsWith("$List") ? annotation.substring(0, annotation.length() - "$List".length())
                         : annotation;

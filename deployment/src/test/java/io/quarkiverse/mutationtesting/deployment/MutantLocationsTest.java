@@ -74,6 +74,25 @@ class MutantLocationsTest {
     }
 
     @Test
+    void anAnnotationOfATypeArgumentIsFoundBetweenTheAngleBracketsOfTheType() {
+        List<String> source = """
+                public class Tags {
+
+                    public int count(@NotEmpty List<@NotEmpty String> tags) {
+                        return tags.size();
+                    }
+                }
+                """.lines().toList();
+        String notEmpty = "jakarta.validation.constraints.NotEmpty";
+
+        assertThat(MutantLocations.of(source, new Mutant("com.acme.Tags", "count", "(Ljava/util/List;)I", notEmpty, 0), 4))
+                .isEqualTo(new Span(3, 22, 3, 31));
+        assertThat(MutantLocations.of(source,
+                new Mutant("com.acme.Tags", "count", "(Ljava/util/List;)I", notEmpty + "<0>", 0), 4))
+                .isEqualTo(new Span(3, 37, 3, 46));
+    }
+
+    @Test
     void aPermissionIsOnTheLineOfItsPolicyWhateverTheProfile() {
         Mutant permission = new Mutant("quarkus.http.auth.permission", "admin", "", "authenticated",
                 ActiveMutant.ON_CONFIG);

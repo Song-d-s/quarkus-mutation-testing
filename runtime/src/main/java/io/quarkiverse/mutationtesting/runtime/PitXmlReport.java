@@ -139,15 +139,21 @@ public final class PitXmlReport {
             return "replaced @RolesAllowed with @Authenticated on the "
                     + (mutant.parameterIndex() == ActiveMutant.ON_CLASS ? "class" : "method");
         }
-        String annotation = mutant.annotation().substring(mutant.annotation().lastIndexOf('.') + 1).replace('$', '.');
+        String name = TypeArguments.annotationOf(mutant.annotation());
+        String annotation = name.substring(name.lastIndexOf('.') + 1).replace('$', '.');
+        List<Integer> typeArguments = TypeArguments.indexesOf(mutant.annotation());
+        String from = " from " + (typeArguments.isEmpty() ? ""
+                : "type argument " + TypeArguments.of("", typeArguments) + " of ");
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
             return "removed @" + annotation + " from the class";
         }
         if (mutant.parameterIndex() == ActiveMutant.ON_FIELD) {
-            return "removed @" + annotation + " from field " + mutant.methodName();
+            return "removed @" + annotation + from + "field " + mutant.methodName();
         }
-        return "removed @" + annotation + (mutant.parameterIndex() == ActiveMutant.ON_METHOD ? " from the method"
-                : " from parameter " + mutant.parameterIndex());
+        if (mutant.parameterIndex() == ActiveMutant.ON_METHOD) {
+            return "removed @" + annotation + from + (typeArguments.isEmpty() ? "the method" : "the return type");
+        }
+        return "removed @" + annotation + from + "parameter " + mutant.parameterIndex();
     }
 
     private static String sourceFileOf(String className) {

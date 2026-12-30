@@ -472,9 +472,17 @@ target is for the mutant that takes the annotation away and `roles-allowed` is f
 `@RolesAllowed("**")` already lets every user in and has no such mutant, and neither has a policy of
 `quarkus.http.auth.policy.*.roles-allowed`.
 
+`@Valid` or a constraint on a type argument, as in `List<@NotBlank String>`, is about the elements that the value
+holds, and it is a mutant of its own, next to the ones of the parameter, return value or field. Its name has the
+indexes of the type arguments that lead to the annotation after it:
+`TagService#count:jakarta.validation.constraints.NotBlank<0>@0` for the first parameter of
+`count(List<@NotBlank String> tags)`, and `jakarta.validation.Valid<1,0>` for `Map<String, List<@Valid Item>>`.
+The name of the annotation alone in `@SuppressMutant` or in a `suppress` target is for these mutants as well. The
+type arguments of `Optional` are left alone, because a violation of the value in an `Optional` is told like one of
+the `Optional` itself.
+
 Metrics and tracing bindings (`@Counted`, `@Timed`, `@SimplyTimed`, `@Metered`, `@ConcurrentGauge`, `@Observed`, `@WithSpan`),
-constraints of container elements such as `List<@NotBlank String>`, classes of the dependencies that come from a repository, and test classes are left
-alone by default.
+classes of the dependencies that come from a repository, and test classes are left alone by default.
 
 The classes of the other modules of the same build are mutated like the ones of the module that has the tests,
 whether a module is packaged as a plain jar or is the runtime artifact of an extension. The tests of the module

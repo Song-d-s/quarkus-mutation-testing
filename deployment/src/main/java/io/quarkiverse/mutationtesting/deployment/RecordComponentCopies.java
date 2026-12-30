@@ -45,6 +45,20 @@ final class RecordComponentCopies {
         return false;
     }
 
+    /**
+     * Whether the method is the accessor of a component or the canonical constructor. Its types are the ones
+     * of the components, with the annotations that the source has on a type argument, and the type of the
+     * field stands for them.
+     */
+    static boolean hasTheTypesOfTheComponents(MethodInfo method) {
+        ClassInfo declaring = method.declaringClass();
+        if (!declaring.isRecord()) {
+            return false;
+        }
+        return method.parametersCount() == 0 && declaring.recordComponent(method.name()) != null
+                || method.equals(declaring.canonicalRecordConstructor());
+    }
+
     private static boolean isOnTheField(RecordComponentInfo component, AnnotationInstance annotation) {
         FieldInfo field = component == null ? null : component.field();
         AnnotationInstance onTheField = field == null ? null : field.declaredAnnotation(annotation.name());
