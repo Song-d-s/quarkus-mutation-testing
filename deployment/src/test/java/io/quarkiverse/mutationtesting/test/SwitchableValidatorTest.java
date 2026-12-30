@@ -33,13 +33,16 @@ public class SwitchableValidatorTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(ValidatedResource.class, Registry.class, Item.class,
-                    Shipment.class, Catalog.class, ShelfCatalog.class));
+                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class));
 
     @Inject
     Registry registry;
 
     @Inject
     Catalog catalog;
+
+    @Inject
+    Sink sink;
 
     @Inject
     Validator validator;
@@ -149,6 +152,15 @@ public class SwitchableValidatorTest {
                 type.getName() + "#" + method + ":" + annotation.getName() + "@" + parameter);
     }
 
+    @Test
+    public void activeMutantOfOneOverloadOfAnInterfaceLeavesTheConstraintOfTheOther() {
+        System.setProperty(ActiveMutant.PROPERTY,
+                Sink.class.getName() + "#accept(java.lang.Object):" + NotNull.class.getName() + "@0");
+
+        assertThat(sink.accept((Object) null)).isEqualTo("object");
+        assertThatThrownBy(() -> sink.accept((String) null)).isInstanceOf(ConstraintViolationException.class);
+    }
+
     private static void switchOnField(Class<?> type, String field, Class<?> annotation) {
         System.setProperty(ActiveMutant.PROPERTY,
                 type.getName() + "#" + field + ":" + annotation.getName() + "@field");
@@ -237,6 +249,27 @@ public class SwitchableValidatorTest {
         @Size(min = 5)
         public String title(String id) {
             return id;
+        }
+    }
+
+    public interface Sink {
+
+        String accept(@NotNull Object value);
+
+        String accept(@NotNull String text);
+    }
+
+    @ApplicationScoped
+    public static class ShelfSink implements Sink {
+
+        @Override
+        public String accept(Object value) {
+            return "object";
+        }
+
+        @Override
+        public String accept(String text) {
+            return "text";
         }
     }
 }

@@ -128,7 +128,8 @@ final class MethodBodyDiscovery {
                     continue;
                 }
                 discovered.add(new Mutant(className, method.name(), method.descriptor(),
-                        replacementLabel(method.returnType()), ActiveMutant.ON_METHOD_BODY));
+                        replacementLabel(method.returnType()), ActiveMutant.ON_METHOD_BODY,
+                        MutantDiscovery.isOverloaded(method)));
             }
         }
         List<Mutant> sorted = new ArrayList<>(discovered);

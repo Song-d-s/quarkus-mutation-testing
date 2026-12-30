@@ -1,6 +1,7 @@
 package io.quarkiverse.mutationtesting.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
@@ -47,6 +48,18 @@ public class MutantInvocationsTest {
             "jakarta.annotation.security.RolesAllowed", ActiveMutant.ON_METHOD);
 
     private static final Mutant AUDIT = new Mutant("org.acme.Audit", "record", "()V",
+            "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD);
+
+    private static final Mutant POST = new Mutant("org.acme.Ledger", "post", "(Ljava/lang/String;)V",
+            "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD, true);
+
+    private static final Mutant POST_ALL = new Mutant("org.acme.Ledger", "post", "(Ljava/util/List;)V",
+            "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD, true);
+
+    /**
+     * The line without parameter types that the coverage also has for a method that was reached.
+     */
+    private static final Mutant POST_WHATEVER_THE_PARAMETERS = new Mutant("org.acme.Ledger", "post", "",
             "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD);
 
     /**
@@ -136,6 +149,23 @@ public class MutantInvocationsTest {
 
         assertThat(MutationReport.read(Path.of(REPORT))).singleElement()
                 .extracting(Entry::mutant, Entry::status).containsExactly(SAVE, Status.KILLED);
+    }
+
+    @Test
+    public void ofTwoOverloadsOnlyTheOneThatTheTestClassReachesIsTried() throws IOException {
+        writeMutants(POST, POST_ALL);
+
+        LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                .selectors(selectClass(OneOverloadCase.class))
+                .build());
+
+        assertThat(REPETITIONS).containsExactly(
+                "OneOverloadCase without a mutant",
+                "OneOverloadCase with " + POST.name(),
+                "OneOverloadCase without a mutant");
+        assertThat(MutationReport.read(Path.of(REPORT))).extracting(Entry::mutant, Entry::status).containsExactly(
+                tuple(POST, Status.SURVIVED),
+                tuple(POST_ALL, Status.NO_COVERAGE));
     }
 
     @Test
@@ -383,6 +413,15 @@ public class MutantInvocationsTest {
         @Test
         void savesAndRefunds() {
             call(BothMethodsCase.class, SAVE, REFUND);
+        }
+    }
+
+    @MutationRun(report = REPORT)
+    static class OneOverloadCase {
+
+        @Test
+        void postsOne() {
+            call(OneOverloadCase.class, POST_WHATEVER_THE_PARAMETERS, POST);
         }
     }
 

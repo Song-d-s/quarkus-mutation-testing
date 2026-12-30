@@ -41,7 +41,7 @@ class LastRunTest {
                 new MutantResult(SAVE.name(), SERVICE, "save", "(Ljava/lang/String;)V",
                         "jakarta.validation.constraints.NotBlank", 0, null, ""),
                 new MutantResult(FIND.name(), SERVICE, "find", "()V", TRANSACTIONAL, ActiveMutant.ON_METHOD,
-                        "NOT_SWITCHED", Switchability.OVERLOADED_METHOD.reason()));
+                        "NOT_SWITCHED", Switchability.SAME_KIND_ON_CLASS.reason()));
     }
 
     @Test
@@ -50,7 +50,7 @@ class LastRunTest {
         List<Entry> report = List.of(
                 new Entry(CANCEL, Status.KILLED, ROLLS_BACK),
                 new Entry(removedSince, Status.SURVIVED, "com.acme.OrderTest"),
-                new Entry(FIND, Status.NOT_SWITCHED, "OVERLOADED_METHOD"));
+                new Entry(FIND, Status.NOT_SWITCHED, "SAME_KIND_ON_CLASS"));
 
         LastRun lastRun = LastRun.of(mutants(), report, "2026-12-17T17:00:00Z");
 
@@ -60,14 +60,14 @@ class LastRunTest {
                         tuple("cancel", "KILLED", ROLLS_BACK),
                         tuple("save", null, ""),
                         tuple("find", "NOT_SWITCHED",
-                                Switchability.OVERLOADED_METHOD.reason()));
+                                Switchability.SAME_KIND_ON_CLASS.reason()));
     }
 
     private static Map<Mutant, Switchability> mutants() {
         Map<Mutant, Switchability> mutants = new LinkedHashMap<>();
         mutants.put(CANCEL, Switchability.SWITCHABLE);
         mutants.put(SAVE, Switchability.SWITCHABLE);
-        mutants.put(FIND, Switchability.OVERLOADED_METHOD);
+        mutants.put(FIND, Switchability.SAME_KIND_ON_CLASS);
         return mutants;
     }
 }

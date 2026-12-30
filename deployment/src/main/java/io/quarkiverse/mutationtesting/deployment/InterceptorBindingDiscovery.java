@@ -103,7 +103,8 @@ final class InterceptorBindingDiscovery {
                     }
                     if (method.hasDeclaredAnnotation(bindingName)) {
                         mutants.put(new Mutant(declaringName, method.name(), method.descriptor(),
-                                bindingName.toString(), ActiveMutant.ON_METHOD), switchability(method, bindingName));
+                                bindingName.toString(), ActiveMutant.ON_METHOD, MutantDiscovery.isOverloaded(method)),
+                                switchability(method, bindingName));
                     } else if (declaring.hasDeclaredAnnotation(bindingName)
                             || beanClass.hasDeclaredAnnotation(bindingName)) {
                         mutants.put(new Mutant(declaringName, "", "", bindingName.toString(),

@@ -80,11 +80,25 @@ final class MutantSuppressions {
         String methodAndAnnotation = trimmed.substring(hash + 1);
         int colon = methodAndAnnotation.indexOf(':');
         if (colon < 0) {
-            return mutant.methodName().equals(methodAndAnnotation);
+            return matchesMethod(mutant, methodAndAnnotation);
         }
-        String methodName = methodAndAnnotation.substring(0, colon);
+        String method = methodAndAnnotation.substring(0, colon);
         String annotation = methodAndAnnotation.substring(colon + 1);
-        return mutant.methodName().equals(methodName) && matchesAnnotation(mutant.annotation(), annotation);
+        return matchesMethod(mutant, method) && matchesAnnotation(mutant.annotation(), annotation);
+    }
+
+    /**
+     * @param method the name of a method, which means every overload, or the name followed by the parameter
+     *        types in parentheses as in the name of a mutant, which means one of them
+     */
+    private static boolean matchesMethod(Mutant mutant, String method) {
+        int types = method.indexOf('(');
+        if (types < 0) {
+            return mutant.methodName().equals(method);
+        }
+        return mutant.methodName().equals(method.substring(0, types))
+                && mutant.methodDescriptor().startsWith("(")
+                && method.substring(types).equals("(" + mutant.parameterTypes() + ")");
     }
 
     private static String findReason(IndexView index, Mutant mutant, List<Rule> rules) {

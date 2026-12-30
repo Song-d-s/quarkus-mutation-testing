@@ -24,7 +24,7 @@ Every `@QuarkusTest` class is repeated for the mutants that its tests reach, in 
 ends with a summary:
 
 ```
-Mutation testing: 8 mutants, 3 killed, 1 survived, 1 undecided, 1 without coverage, 0 not run, 2 not switched
+Mutation testing: 8 mutants, 5 killed, 1 survived, 1 undecided, 1 without coverage, 0 not run, 0 not switched
 No test notices when VerdictsResource#unchecked is no longer @RolesAllowed. Reached by: VerdictsTest
 No test reaches VerdictsResource#untested, which is @Transactional.
 ```

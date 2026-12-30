@@ -28,6 +28,8 @@ final class MutantDiscovery {
 
     private static final String CONSTRAINTS_PACKAGE = NotNull.class.getPackageName();
 
+    private static final String CONSTRUCTOR = "<init>";
+
     private static final Set<DotName> SECURITY_ON_METHOD = Set.of(
             DotNames.ROLES_ALLOWED,
             DotNames.DENY_ALL,
@@ -80,6 +82,9 @@ final class MutantDiscovery {
                 }
             }
             for (MethodInfo method : declaring.methods()) {
+                if (!isWrittenInTheSource(method)) {
+                    continue;
+                }
                 for (AnnotationInstance annotation : method.annotations()) {
                     if (annotation.runtimeVisible() && isMutated(annotation.name(), selection)
                             && !RecordComponentCopies.isCopy(annotation)) {
@@ -126,7 +131,29 @@ final class MutantDiscovery {
             return;
         }
         mutants.add(new Mutant(method.declaringClass().name().toString(), method.name(), method.descriptor(),
-                annotation.name().toString(), parameterIndex));
+                annotation.name().toString(), parameterIndex, isOverloaded(method)));
+    }
+
+    /**
+     * Whether the class declares another method with the same name, which the name of a mutant then has to tell
+     * apart by the parameter types.
+     */
+    static boolean isOverloaded(MethodInfo method) {
+        int sameName = 0;
+        for (MethodInfo candidate : method.declaringClass().methods()) {
+            if (candidate.name().equals(method.name()) && isWrittenInTheSource(candidate)) {
+                sameName++;
+            }
+        }
+        return sameName > 1;
+    }
+
+    /**
+     * The compiler adds a bridge method for a method that overrides one with a type parameter, with the same
+     * name and the same annotations. It is not a method of its own, and nothing calls it with the types it has.
+     */
+    static boolean isWrittenInTheSource(MethodInfo method) {
+        return !method.isSynthetic() && !method.isBridge();
     }
 
     private static boolean isMutated(DotName annotation, MutantSelection selection) {
@@ -159,20 +186,10 @@ final class MutantDiscovery {
         if (!security && !transaction && !validation) {
             return Switchability.NO_SWITCH_FOR_ANNOTATION;
         }
+        if (CONSTRUCTOR.equals(mutant.methodName())) {
+            return Switchability.NO_SWITCH_FOR_ANNOTATION;
+        }
         ClassInfo declaring = index.getClassByName(DotName.createSimple(mutant.className()));
-        MethodInfo mutated = null;
-        int sameName = 0;
-        for (MethodInfo method : declaring.methods()) {
-            if (method.name().equals(mutant.methodName())) {
-                sameName++;
-                if (method.descriptor().equals(mutant.methodDescriptor())) {
-                    mutated = method;
-                }
-            }
-        }
-        if (sameName != 1 || mutated == null) {
-            return Switchability.OVERLOADED_METHOD;
-        }
         return security && ClassSecurity.dependsOnTheMethod(index, declaring)
                 ? Switchability.SAME_KIND_ON_CLASS
                 : Switchability.SWITCHABLE;

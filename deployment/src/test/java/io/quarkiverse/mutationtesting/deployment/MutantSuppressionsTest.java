@@ -70,6 +70,22 @@ class MutantSuppressionsTest {
         assertThat(suppressed).containsEntry(CANCEL_ROLES, "enforced by gateway");
     }
 
+    @Test
+    void aTargetWithParameterTypesMatchesOneOverloadAndATargetWithoutThemMatchesEveryOverload() {
+        String service = AnnotatedService.class.getName();
+        Mutant byName = new Mutant(service, "find", "(Ljava/lang/String;)V", RolesAllowed.class.getName(),
+                ActiveMutant.ON_METHOD, true);
+        Mutant byNameAndLimit = new Mutant(service, "find", "(Ljava/lang/String;I)V", RolesAllowed.class.getName(),
+                ActiveMutant.ON_METHOD, true);
+
+        assertThat(MutantSuppressions.matchesTarget(byName, byName.name())).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(byNameAndLimit, byName.name())).isFalse();
+        assertThat(MutantSuppressions.matchesTarget(byNameAndLimit, service + "#find(java.lang.String,int)")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(byName, service + "#find:RolesAllowed")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(byNameAndLimit, service + "#find:RolesAllowed")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(CANCEL_TX, service + "#cancel()")).isTrue();
+    }
+
     private static Index index(Class<?>... classes) throws IOException {
         Indexer indexer = new Indexer();
         for (Class<?> type : classes) {

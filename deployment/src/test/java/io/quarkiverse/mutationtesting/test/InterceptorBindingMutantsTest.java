@@ -51,6 +51,8 @@ public class InterceptorBindingMutantsTest {
                         "InterceptedService#direct:InterceptedService$Trimmed NO_COVERAGE",
                         "InterceptedService#directAndTransitive:InterceptedService$Cleaned NO_COVERAGE",
                         "InterceptedService#directAndTransitive:InterceptedService$Trimmed NO_COVERAGE",
+                        "InterceptedService#repeated(String):InterceptedService$Trimmed NO_COVERAGE",
+                        "InterceptedService#repeated(String,int):InterceptedService$Trimmed NO_COVERAGE",
                         "InterceptedService#transitive:InterceptedService$Cleaned NO_COVERAGE",
                         "InterceptedService$OnClass:InterceptedService$Suffixed NO_COVERAGE",
                         "InterceptedService$OnClass#different:InterceptedService$Suffixed NOT_SWITCHED",
@@ -82,6 +84,18 @@ public class InterceptorBindingMutantsTest {
 
         switchOn("directAndTransitive", InterceptedService.Trimmed.class);
         assertThat(service.directAndTransitive(" a ")).isEqualTo("a");
+    }
+
+    @Test
+    void theBindingOfOneOverloadIsTakenAwayAndTheOneOfTheOtherStays() throws IOException {
+        assertThat(mutants()).extracting(Entry::mutant)
+                .filteredOn(mutant -> mutant.methodName().equals("repeated")
+                        && mutant.parameterTypes().equals("java.lang.String,int"))
+                .singleElement()
+                .satisfies(mutant -> System.setProperty(ActiveMutant.PROPERTY, mutant.name()));
+
+        assertThat(service.repeated(" a ", 1)).isEqualTo(" a ");
+        assertThat(service.repeated(" a ")).isEqualTo("a");
     }
 
     @Test

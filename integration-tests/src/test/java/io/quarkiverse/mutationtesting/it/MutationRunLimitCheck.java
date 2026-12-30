@@ -34,7 +34,7 @@ class MutationRunLimitCheck {
                 .map(Entry::status).toList();
 
         assertThat(statuses).filteredOn(TRIED::contains).hasSize(1);
-        assertThat(statuses).filteredOn(Status.NOT_RUN::equals).hasSize(2);
+        assertThat(statuses).filteredOn(Status.NOT_RUN::equals).hasSize(4);
     }
 
     @Test

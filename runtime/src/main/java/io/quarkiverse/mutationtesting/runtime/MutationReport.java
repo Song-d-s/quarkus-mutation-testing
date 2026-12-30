@@ -25,6 +25,8 @@ public final class MutationReport {
 
     private static final int COLUMNS = 7;
 
+    private static final String OVERLOADED = "overloaded";
+
     /**
      * Between the tests of a detail. A comma would not do, because the name of a test has the types of its
      * parameters.
@@ -208,15 +210,17 @@ public final class MutationReport {
 
     /**
      * One line for every entry: status, class, method, descriptor, annotation, parameter index and detail,
-     * separated by tabs.
+     * separated by tabs. The mutant of an overloaded method has one more column that says so, because its name
+     * is not the same without it.
      */
     public static List<String> lines(List<Entry> entries) {
         List<String> lines = new ArrayList<>();
         for (Entry entry : entries) {
             Mutant mutant = entry.mutant();
-            lines.add(String.join("\t", entry.status().name(), mutant.className(), mutant.methodName(),
+            String line = String.join("\t", entry.status().name(), mutant.className(), mutant.methodName(),
                     mutant.methodDescriptor(), mutant.annotation(), Integer.toString(mutant.parameterIndex()),
-                    entry.detail().replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')));
+                    entry.detail().replace('\t', ' ').replace('\n', ' ').replace('\r', ' '));
+            lines.add(mutant.overloaded() ? line + "\t" + OVERLOADED : line);
         }
         return lines;
     }
@@ -224,12 +228,14 @@ public final class MutationReport {
     public static List<Entry> parse(List<String> lines) {
         List<Entry> entries = new ArrayList<>();
         for (String line : lines) {
-            String[] columns = line.split("\t", COLUMNS);
+            String[] columns = line.split("\t", COLUMNS + 1);
             if (columns.length < COLUMNS) {
                 continue;
             }
+            boolean overloaded = columns.length > COLUMNS && OVERLOADED.equals(columns[COLUMNS]);
             entries.add(new Entry(
-                    new Mutant(columns[1], columns[2], columns[3], columns[4], Integer.parseInt(columns[5])),
+                    new Mutant(columns[1], columns[2], columns[3], columns[4], Integer.parseInt(columns[5]),
+                            overloaded),
                     Status.valueOf(columns[0]), columns[6]));
         }
         return entries;
@@ -302,7 +308,8 @@ public final class MutationReport {
             boolean onMethodBody = parameterIndex == ActiveMutant.ON_METHOD_BODY;
             String method = parameterIndex == ActiveMutant.ON_CLASS
                     ? simpleName(mutant.className())
-                    : simpleName(mutant.className()) + "#" + mutant.methodName();
+                    : simpleName(mutant.className()) + "#" + mutant.methodName()
+                            + (mutant.overloaded() ? "(" + simpleParameterTypes(mutant) + ")" : "");
             String place;
             String noCoverageSubject;
             if (onConfig) {
@@ -400,6 +407,20 @@ public final class MutationReport {
         return annotation.startsWith("method-body(") && annotation.endsWith(")")
                 ? annotation.substring("method-body(".length(), annotation.length() - 1)
                 : annotation;
+    }
+
+    /**
+     * The parameter types that tell an overload from the others, as they are written in the source.
+     */
+    private static String simpleParameterTypes(Mutant mutant) {
+        List<String> types = new ArrayList<>();
+        for (String type : ActiveMutant.parameterTypesOf(mutant.methodDescriptor())) {
+            int dimensions = type.lastIndexOf('[') + 1;
+            String element = dimensions == 0 ? type
+                    : ActiveMutant.parameterTypesOf("(" + type.substring(dimensions).replace('.', '/') + ")").get(0);
+            types.add(simpleName(element) + "[]".repeat(dimensions));
+        }
+        return String.join(", ", types);
     }
 
     /**

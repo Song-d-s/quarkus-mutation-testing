@@ -14,11 +14,6 @@ public enum Switchability {
     NO_SWITCH_FOR_ANNOTATION("there is no switch for this annotation in this place"),
 
     /**
-     * A method is identified by its name, so overloads cannot be told apart.
-     */
-    OVERLOADED_METHOD("the class has more than one method with this name"),
-
-    /**
      * The class has an annotation of the same kind, which would apply once the one of the method is gone and
      * which the switch cannot apply: a security annotation that asks for a permission, or an interceptor binding
      * with other values.
