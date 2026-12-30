@@ -22,7 +22,8 @@ public class SwitchableSecurityCheckTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClass(GuardedResource.class));
+            .withApplicationRoot(jar -> jar.addClass(GuardedResource.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @AfterEach
     public void switchOff() {

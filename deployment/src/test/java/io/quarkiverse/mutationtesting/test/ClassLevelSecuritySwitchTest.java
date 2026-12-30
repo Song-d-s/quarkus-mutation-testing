@@ -35,7 +35,8 @@ public class ClassLevelSecuritySwitchTest {
             .withApplicationRoot(jar -> jar.addClasses(UsersResource.class, MembersResource.class,
                     ConfiguredRoleResource.class, PermissionsResource.class, MultiplePermissionsResource.class,
                     RoleHeaderAuthentication.class))
-            .overrideConfigKey("app.role", "user");
+            .overrideConfigKey("app.role", "user")
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @AfterEach
     public void switchOff() {

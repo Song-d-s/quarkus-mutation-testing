@@ -20,7 +20,8 @@ public class RequestTargetProbeTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClass(GuardedResource.class));
+            .withApplicationRoot(jar -> jar.addClass(GuardedResource.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Test
     public void requestRejectedBeforeTheResourceMethodCountsAsUseOfTheResourceClass() {

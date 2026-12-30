@@ -115,7 +115,7 @@ class MutationTestingProcessor {
         return new FeatureBuildItem(FEATURE);
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.OrFollowsChanges.class })
     void reportRequestTargetsToTestTracing(Capabilities capabilities,
             BuildProducer<ContainerResponseFilterBuildItem> responseFilters) {
         if (capabilities.isPresent(Capability.REST)) {
@@ -123,7 +123,7 @@ class MutationTestingProcessor {
         }
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void makeSecurityChecksSwitchable(Capabilities capabilities,
             BuildProducer<AdditionalBeanBuildItem> additionalBeans,
             BuildProducer<BytecodeTransformerBuildItem> bytecodeTransformers) {
@@ -171,7 +171,7 @@ class MutationTestingProcessor {
      * Asks Quarkus for the check of the security annotation of each class, which it otherwise builds only for
      * the methods that have no security annotation of their own.
      */
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void askForTheSecurityChecksOfClasses(Capabilities capabilities, ApplicationArchivesBuildItem archives,
             BuildProducer<RegisterClassSecurityCheckBuildItem> checksOfClasses) {
         if (!capabilities.isPresent(Capability.SECURITY)) {
@@ -186,7 +186,7 @@ class MutationTestingProcessor {
      * Hands the checks of the classes to the switch, which applies the one of the class of a method while the
      * mutant that removes the security annotation of that method is active.
      */
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void applyTheSecurityCheckOfTheClassWithoutTheOneOfTheMethod(Capabilities capabilities,
             ApplicationArchivesBuildItem archives, Optional<ClassSecurityCheckStorageBuildItem> checksOfClasses,
             BuildProducer<SyntheticBeanBuildItem> syntheticBeans) {
@@ -210,7 +210,7 @@ class MutationTestingProcessor {
         }
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void makeValidationSwitchable(Capabilities capabilities, BuildProducer<AdditionalBeanBuildItem> additionalBeans) {
         if (capabilities.isPresent(Capability.HIBERNATE_VALIDATOR)) {
             additionalBeans.produce(AdditionalBeanBuildItem.builder().setUnremovable()
@@ -218,7 +218,7 @@ class MutationTestingProcessor {
         }
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void makeTransactionsSwitchable(Capabilities capabilities, BuildProducer<AdditionalBeanBuildItem> additionalBeans,
             BuildProducer<AnnotationsTransformerBuildItem> transformers,
             BuildProducer<UnremovableBeanBuildItem> unremovableBeans) {
@@ -259,7 +259,7 @@ class MutationTestingProcessor {
                                 .add(AnnotationInstance.builder(DotNames.SWITCHABLE_TRANSACTIONAL).build()))));
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void makeInterceptorBindingsSwitchable(BuildProducer<BytecodeTransformerBuildItem> bytecodeTransformers) {
         bytecodeTransformers.produce(new BytecodeTransformerBuildItem.Builder()
                 .setClassToTransform(InvocationContexts.class.getName())
@@ -289,7 +289,7 @@ class MutationTestingProcessor {
                 }));
     }
 
-    @BuildStep(onlyIf = IsTest.class)
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
     void makeMethodBodiesSwitchable(MutationTestingBuildTimeConfig config, ApplicationArchivesBuildItem archives,
             BuildProducer<AdditionalBeanBuildItem> additionalBeans,
             BuildProducer<AnnotationsTransformerBuildItem> transformers) {

@@ -19,7 +19,8 @@ public class SwitchableOverloadTest {
 
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
-            .withApplicationRoot(jar -> jar.addClass(Ledger.class));
+            .withApplicationRoot(jar -> jar.addClass(Ledger.class))
+            .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
     @Inject
     Ledger ledger;
