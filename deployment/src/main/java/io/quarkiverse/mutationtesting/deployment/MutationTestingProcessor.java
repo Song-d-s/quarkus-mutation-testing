@@ -26,6 +26,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationTransformation;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
@@ -437,20 +438,23 @@ class MutationTestingProcessor {
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write where the mutants are to " + reportDirectory, e);
         }
+        List<ClassInfo> marked = new ArrayList<>();
         for (AnnotationInstance quarkusTest : combinedIndex.getIndex().getAnnotations(DotNames.QUARKUS_TEST)) {
-            if (quarkusTest.target().kind() != AnnotationTarget.Kind.CLASS) {
-                continue;
+            if (quarkusTest.target().kind() == AnnotationTarget.Kind.CLASS
+                    && ClassPatterns.select(config.includeTests().orElse(List.of()),
+                            config.excludeTests().orElse(List.of()), quarkusTest.target().asClass().name().toString())) {
+                marked.add(quarkusTest.target().asClass());
             }
-            String testClass = quarkusTest.target().asClass().name().toString();
-            if (!ClassPatterns.select(config.includeTests().orElse(List.of()), config.excludeTests().orElse(List.of()),
-                    testClass)) {
-                continue;
-            }
+        }
+        int testClasses = RepeatedTestClasses.count(combinedIndex.getIndex(), marked,
+                DotNames.QUARKUS_INTEGRATION_TEST);
+        for (ClassInfo type : marked) {
+            String testClass = type.name().toString();
             transformers.produce(new BytecodeTransformerBuildItem.Builder()
                     .setClassToTransform(testClass)
                     .setInputTransformer((className, original) -> withMutationRun(original, report, limit, timeout,
                             thresholds, pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills,
-                            repeatEveryTest))
+                            repeatEveryTest, testClasses))
                     .build());
         }
     }
@@ -472,7 +476,7 @@ class MutationTestingProcessor {
 
     private static byte[] withMutationRun(byte[] original, String report, RunLimit limit, TestTimeout timeout,
             Thresholds thresholds, String pitXml, boolean markLikelyEquivalent, String reportFormats, String nonRepeatableTests,
-            boolean confirmKills, boolean repeatEveryTest) {
+            boolean confirmKills, boolean repeatEveryTest, int testClasses) {
         ClassFile classFile = ClassFile.of();
         ClassModel model = classFile.parse(original);
         List<Annotation> annotations = new ArrayList<>(model.findAttribute(Attributes.runtimeVisibleAnnotations())
@@ -489,7 +493,8 @@ class MutationTestingProcessor {
                 AnnotationElement.ofString("reportFormats", reportFormats),
                 AnnotationElement.ofString("nonRepeatableTests", nonRepeatableTests),
                 AnnotationElement.ofBoolean("confirmKills", confirmKills),
-                AnnotationElement.ofBoolean("repeatEveryTest", repeatEveryTest)));
+                AnnotationElement.ofBoolean("repeatEveryTest", repeatEveryTest),
+                AnnotationElement.ofInt("testClasses", testClasses)));
         return classFile.transformClass(model, ClassTransform
                 .dropping(element -> element instanceof RuntimeVisibleAnnotationsAttribute)
                 .andThen(ClassTransform.endHandler(builder -> builder

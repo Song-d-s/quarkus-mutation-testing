@@ -83,7 +83,9 @@ The extension needs Java 21 and Quarkus 3.40 or later, and the tests have to be 
 All the test classes have to run in one JVM, which is the default of Maven and Gradle. With `forkCount` above 1 in
 Surefire or `maxParallelForks` above 1 in Gradle, the run fails and says so instead of writing a wrong report. JVMs
 that run one after the other, as with `reuseForks=false` in Surefire or `forkEvery` in Gradle, are not noticed, and
-the report then only has the results of the last one.
+the report then only has the results of the last one. The only sign of it is a line after the summary, which says
+that fewer test classes ran in the JVM than the build has: `Only 1 of the 12 test classes that are repeated for the
+mutants ran in this JVM`. A run of one test class has the same line, so it does not fail the build.
 
 == Running the mutants
 

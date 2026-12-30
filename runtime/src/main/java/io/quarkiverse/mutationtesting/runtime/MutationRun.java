@@ -88,4 +88,9 @@ public @interface MutationRun {
      * Whether every test of the class runs again with a mutant, and not only the ones that reach it.
      */
     boolean repeatEveryTest() default false;
+
+    /**
+     * How many test classes of the build are repeated for the mutants, or {@code 0} when that is not known.
+     */
+    int testClasses() default 0;
 }

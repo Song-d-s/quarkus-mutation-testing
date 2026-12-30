@@ -3,8 +3,11 @@ package io.quarkiverse.mutationtesting.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -103,6 +106,14 @@ public class OneJvmPerRunTest {
     }
 
     @Test
+    void aJvmThatRanFewerTestClassesThanTheBuildRepeatsSaysSoWithTheSummary() {
+        assertThat(outputOf(FirstCase.class)).contains("Mutation testing: 1 mutants")
+                .doesNotContain("ran in this JVM");
+        assertThat(outputOf(OneOfTwoCase.class))
+                .contains("Only 1 of the 2 test classes that are repeated for the mutants ran in this JVM");
+    }
+
+    @Test
     void continuousTestingRunsOtherTestClassesInLaterPlans() {
         assertThat(failuresOf(FirstCase.class)).isEmpty();
         assertThat(failuresOf(SecondCase.class)).isEmpty();
@@ -127,6 +138,18 @@ public class OneJvmPerRunTest {
         System.clearProperty("io.quarkiverse.mutationtesting.finished-classes." + REPORT);
     }
 
+    private static String outputOf(Class<?> testClass) {
+        PrintStream out = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+            assertThat(failuresOf(testClass)).isEmpty();
+        } finally {
+            System.setOut(out);
+        }
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
     private static List<Throwable> failuresOf(Class<?> testClass) {
         SummaryGeneratingListener summary = new SummaryGeneratingListener();
         LauncherFactory.create(LauncherConfig.builder().enableLauncherSessionListenerAutoRegistration(false).build())
@@ -136,6 +159,14 @@ public class OneJvmPerRunTest {
 
     @MutationRun(report = REPORT)
     static class FirstCase {
+
+        @Test
+        void passes() {
+        }
+    }
+
+    @MutationRun(report = REPORT, testClasses = 2)
+    static class OneOfTwoCase {
 
         @Test
         void passes() {
