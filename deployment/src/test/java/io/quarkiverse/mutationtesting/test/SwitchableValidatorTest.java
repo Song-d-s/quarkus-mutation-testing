@@ -168,6 +168,19 @@ public class SwitchableValidatorTest {
     }
 
     @Test
+    public void activeMutantRemovesValidCascadeOfAFieldOfTheBeansInAContainer() {
+        Shipment invalidItem = new Shipment("ref", new Item(""));
+        assertThatThrownBy(() -> registry.shipAll(List.of(invalidItem))).isInstanceOf(ConstraintViolationException.class);
+        assertThatThrownBy(() -> registry.shipAny(Set.of(invalidItem))).isInstanceOf(ConstraintViolationException.class);
+
+        switchOnField(Shipment.class, "item", Valid.class);
+        assertThat(registry.shipAll(List.of(invalidItem))).isEqualTo(1);
+        assertThat(registry.shipAny(Set.of(invalidItem))).isEqualTo(1);
+        assertThatThrownBy(() -> registry.shipAll(List.of(new Shipment("", new Item("")))))
+                .isInstanceOf(ConstraintViolationException.class);
+    }
+
+    @Test
     public void activeMutantRemovesTheConstraintOfTheElementsAndLeavesTheOneOfTheContainer() {
         assertThatThrownBy(() -> registry.label(List.of("a", "", ""))).isInstanceOf(ConstraintViolationException.class);
 
@@ -283,6 +296,14 @@ public class SwitchableValidatorTest {
 
         public String shelve(@Sku String unit) {
             return unit;
+        }
+
+        public int shipAll(@Valid List<Shipment> shipments) {
+            return shipments.size();
+        }
+
+        public int shipAny(Set<@Valid Shipment> shipments) {
+            return shipments.size();
         }
 
         public int label(@NotEmpty List<@NotEmpty String> labels) {
