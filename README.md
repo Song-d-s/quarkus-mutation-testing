@@ -1,8 +1,8 @@
 # Quarkus Mutation Testing
 
 Mutation testing for the annotations that Quarkus resolves at build time. The extension takes away one security,
-transaction or validation annotation at a time (`@RolesAllowed`, `@Transactional`, `@NotBlank` and the like) and
-checks that a test of the application notices.
+transaction or validation annotation at a time (`@RolesAllowed`, `@Transactional`, `@NotBlank` and the like), or
+drops the roles of `@RolesAllowed`, and checks that a test of the application notices.
 
 The extension is experimental. Its configuration and its report can still change.
 
