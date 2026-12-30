@@ -18,7 +18,8 @@ class StockResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "bob", roles = "clerk")
     void nobodyElseReadsTheStock() {
-        given().when().get("/stock/nails").then().statusCode(401);
+        given().when().get("/stock/nails").then().statusCode(403);
     }
 }

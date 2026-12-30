@@ -90,6 +90,29 @@ public class ClassLevelSecuritySwitchTest {
     }
 
     @Test
+    public void anyUserPassesWhileTheMutantDropsTheRolesOfTheMethod() {
+        as("user").get("/users/admin").then().statusCode(403);
+
+        System.setProperty(ActiveMutant.PROPERTY, UsersResource.class.getName() + "#admin:" + ActiveMutant.ANY_USER_FOR_ROLES);
+
+        as("user").get("/users/admin").then().statusCode(200);
+        as("guest").get("/users/admin").then().statusCode(200);
+        RestAssured.get("/users/admin").then().statusCode(401);
+        as("guest").get("/users/open").then().statusCode(403);
+    }
+
+    @Test
+    public void anyUserPassesWhileTheMutantDropsTheRolesOfTheClass() {
+        as("guest").get("/users/open").then().statusCode(403);
+
+        System.setProperty(ActiveMutant.PROPERTY, UsersResource.class.getName() + ":" + ActiveMutant.ANY_USER_FOR_ROLES);
+
+        as("guest").get("/users/open").then().statusCode(200);
+        RestAssured.get("/users/open").then().statusCode(401);
+        as("user").get("/users/admin").then().statusCode(403);
+    }
+
+    @Test
     public void thePermissionsOfTheClassApplyWhileTheMutantIsActive() {
         withPermissions("orders:read").get("/permissions/denied").then().statusCode(403);
 

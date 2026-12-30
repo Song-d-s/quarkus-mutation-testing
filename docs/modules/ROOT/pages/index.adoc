@@ -135,8 +135,9 @@ The run ends with a summary. This is the one of the sample module of the extensi
 
 [source]
 ----
-Mutation testing: 8 mutants, 5 killed, 1 survived, 1 undecided, 1 without coverage, 0 not run, 0 not switched
+Mutation testing: 10 mutants, 6 killed, 2 survived, 1 undecided, 1 without coverage, 0 not run, 0 not switched
 No test notices when VerdictsResource#unchecked is no longer @RolesAllowed. Reached by: VerdictsTest
+No test notices when VerdictsResource#unchecked is @Authenticated instead of @RolesAllowed. Reached by: VerdictsTest
 No test reaches VerdictsResource#untested, which is @Transactional.
 Not decided for parameter 0 of VerdictsResource#once, which is @NotBlank: VerdictsTest#testBlankNameIsRejectedOnce() also fails without a mutant.
 Tests that do not pass twice in the same application and so cannot decide a mutant: VerdictsTest#testBlankNameIsRejectedOnce()
@@ -410,6 +411,15 @@ The extension takes away, one at a time:
 * `@Valid` and the constraints of `jakarta.validation.constraints` on a method, parameter, or field,
 * other CDI interceptor bindings on a bean method or class (such as `@CacheResult` or custom bindings),
   by skipping the matching interceptors in ArC's invocation chain at run time.
+
+`@RolesAllowed` has a second mutant, which keeps the check that there is a user and drops the roles, as
+`@Authenticated` in its place would. A test that calls as an administrator and one that calls without a user both
+pass with it, and the test that kills it is the one with a user of another role. Its name has
+`roles-allowed(authenticated)` where the others have the annotation, as in
+`OrderResource#cancel:roles-allowed(authenticated)`, so `RolesAllowed` in `@SuppressMutant` or in a `suppress`
+target is for the mutant that takes the annotation away and `roles-allowed` is for this one.
+`@RolesAllowed("**")` already lets every user in and has no such mutant, and neither has a policy of
+`quarkus.http.auth.policy.*.roles-allowed`.
 
 Metrics and tracing bindings (`@Counted`, `@Timed`, `@SimplyTimed`, `@Metered`, `@ConcurrentGauge`, `@Observed`, `@WithSpan`),
 constraints of other packages, classes of the dependencies that come from a repository, and test classes are left

@@ -49,6 +49,8 @@ class MutationRunReportCheck {
                                 PACKAGE + "CatalogTest#testBlankNameIsRejectedWithALimit()"),
                         tuple(RESOURCE + "admin:jakarta.annotation.security.RolesAllowed", Status.KILLED,
                                 PACKAGE + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()"),
+                        tuple(RESOURCE + "admin:roles-allowed(authenticated)", Status.KILLED,
+                                PACKAGE + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()"),
                         tuple(RESOURCE + "greet:" + NOT_BLANK, Status.KILLED,
                                 PACKAGE + "MutationTestingResourceTest#testGreetRejectsBlankName()"),
                         tuple(RESOURCE + "insideTransaction:jakarta.transaction.Transactional", Status.KILLED,
@@ -56,6 +58,8 @@ class MutationRunReportCheck {
                         tuple(VERDICTS + "once:" + NOT_BLANK, Status.UNDECIDED,
                                 PACKAGE + "VerdictsTest#testBlankNameIsRejectedOnce()"),
                         tuple(VERDICTS + "unchecked:jakarta.annotation.security.RolesAllowed", Status.SURVIVED,
+                                PACKAGE + "VerdictsTest"),
+                        tuple(VERDICTS + "unchecked:roles-allowed(authenticated)", Status.SURVIVED,
                                 PACKAGE + "VerdictsTest"),
                         tuple(VERDICTS + "untested:jakarta.transaction.Transactional", Status.NO_COVERAGE, ""));
     }
@@ -89,6 +93,9 @@ class MutationRunReportCheck {
                 "MutationTestingResource.java " + PACKAGE + "MutationTestingResource admin"
                         + " RemoveSecurityAnnotation KILLED 2 " + PACKAGE
                         + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()",
+                "MutationTestingResource.java " + PACKAGE + "MutationTestingResource admin"
+                        + " ReplaceRolesAllowedWithAuthenticated KILLED 2 " + PACKAGE
+                        + "MutationTestingSecurityTest#testAdminForbiddenForOtherRole()",
                 "MutationTestingResource.java " + PACKAGE + "MutationTestingResource greet"
                         + " RemoveValidationAnnotation KILLED 2 " + PACKAGE
                         + "MutationTestingResourceTest#testGreetRejectsBlankName()",
@@ -99,6 +106,8 @@ class MutationRunReportCheck {
                         + " RemoveValidationAnnotation NOT_STARTED 1",
                 "VerdictsResource.java " + PACKAGE + "VerdictsResource unchecked"
                         + " RemoveSecurityAnnotation SURVIVED 1",
+                "VerdictsResource.java " + PACKAGE + "VerdictsResource unchecked"
+                        + " ReplaceRolesAllowedWithAuthenticated SURVIVED 1",
                 "VerdictsResource.java " + PACKAGE + "VerdictsResource untested"
                         + " RemoveTransactionAnnotation NO_COVERAGE 0");
         assertThat(lines).allMatch(line -> line > 1);

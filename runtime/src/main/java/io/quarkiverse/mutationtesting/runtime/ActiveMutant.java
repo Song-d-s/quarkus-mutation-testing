@@ -32,6 +32,12 @@ public final class ActiveMutant {
 
     public static final int ON_METHOD_BODY = -5;
 
+    /**
+     * What a mutant has in place of the name of an annotation when it does not remove {@code @RolesAllowed} but
+     * drops its roles, so that any user that is logged in passes, as with {@code @Authenticated} in its place.
+     */
+    public static final String ANY_USER_FOR_ROLES = "roles-allowed(authenticated)";
+
     private static final String FIELD_SUFFIX = "@field";
 
     private ActiveMutant() {

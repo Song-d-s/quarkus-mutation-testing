@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.security.runtime.interceptor.check.AuthenticatedCheck;
 import io.quarkus.security.spi.runtime.MethodDescription;
 import io.quarkus.security.spi.runtime.SecurityCheck;
 import io.smallrye.mutiny.Uni;
@@ -14,6 +15,9 @@ import io.smallrye.mutiny.Uni;
  * The security check of one method, skipped while the mutant that removes the security annotation of
  * that method is active. The check of the annotation of its class is applied instead, and when the class has
  * none, the check that the application configures for methods without a security annotation, if any.
+ * <p>
+ * While the mutant that drops the roles of {@code @RolesAllowed} is active, the check of
+ * {@code @Authenticated} is applied instead.
  */
 final class SwitchableSecurityCheck implements SecurityCheck {
 
@@ -84,12 +88,19 @@ final class SwitchableSecurityCheck implements SecurityCheck {
         MutantCoverage.reached(className, methodName, parameterTypes);
         if (inheritsClassCheck) {
             MutantCoverage.reachedClass(className);
-            if (ActiveMutant.isAnyOfClass(className, SECURITY_ANNOTATIONS)) {
+            String ofTheClass = ActiveMutant.annotationRemovedFromClass(className);
+            if (ActiveMutant.ANY_USER_FOR_ROLES.equals(ofTheClass)) {
+                return AuthenticatedCheck.INSTANCE;
+            }
+            if (ofTheClass != null && SECURITY_ANNOTATIONS.contains(ofTheClass)) {
                 return defaultCheck;
             }
         }
-        return ActiveMutant.isAnyOf(className, methodName, parameterTypes, SECURITY_ANNOTATIONS)
-                ? checkWithoutAnnotation
-                : original;
+        String ofTheMethod = ActiveMutant.annotationRemovedFrom(className, methodName, parameterTypes,
+                ActiveMutant.ON_METHOD);
+        if (ActiveMutant.ANY_USER_FOR_ROLES.equals(ofTheMethod)) {
+            return AuthenticatedCheck.INSTANCE;
+        }
+        return ofTheMethod != null && SECURITY_ANNOTATIONS.contains(ofTheMethod) ? checkWithoutAnnotation : original;
     }
 }
