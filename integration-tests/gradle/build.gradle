@@ -52,6 +52,7 @@ tasks.withType(JavaCompile).configureEach {
 test {
     exclude '**/*Check.class'
     systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+    systemProperty 'quarkus.mutation-testing.report.formats', 'console,xml,json,html'
     System.getProperties().findAll { k, v -> k.toString().startsWith('quarkus.') }.each { k, v ->
         systemProperty k.toString(), v
     }

@@ -212,6 +212,25 @@ intermittent single-run test failures. `quarkus.mutation-testing.report.director
 taken from the build directory unless the path is absolute, and `quarkus.mutation-testing.report.formats`
 chooses which reports are emitted (`console,xml` by default).
 
+For a report to open in a browser, add `html` to the formats:
+
+[source,properties]
+----
+quarkus.mutation-testing.report.formats=console,xml,html
+----
+
+The run then writes `mutations.html` to the same directory, and the summary ends with its path. The page shows
+every source file with its mutants in place and filters them by result, with the
+https://github.com/stryker-mutator/mutation-testing-elements[mutation testing elements] of Stryker. It has the
+report and the component in it, so it opens from the disk and can be kept as an artifact of the build. With `json`
+the run writes `mutations.json`, the same report in the format of those elements, for the tools that read it.
+
+The format has no result for everything that this extension reports: a mutant that is undecided is a runtime error
+there, one that was not run is pending, and one that is not switched, suppressed or likely equivalent is ignored,
+each with the reason. An annotation is looked for in the source above its method, and a mutant whose annotation
+is not written there, as an interceptor binding that comes with a stereotype, is shown on the line that declares
+the method. A mutant whose source file is not found is shown in a line that is made up for it.
+
 Every mutant that can be switched is also written to `mutations.xml` in that directory, in the format of the file
 with the same name that PIT writes, for the build servers and dashboards that already read it. The line of a mutant
 is the first line of the body of its method, because the class file does not say where an annotation is. A

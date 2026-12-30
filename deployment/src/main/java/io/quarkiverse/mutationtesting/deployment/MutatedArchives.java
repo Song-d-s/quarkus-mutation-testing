@@ -9,6 +9,8 @@ import java.util.Set;
 import org.jboss.jandex.CompositeIndex;
 import org.jboss.jandex.IndexView;
 
+import io.quarkus.bootstrap.workspace.ArtifactSources;
+import io.quarkus.bootstrap.workspace.SourceDir;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
 import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
@@ -24,6 +26,9 @@ import io.quarkus.maven.dependency.ResolvedDependency;
  * @param index the classes of all of them
  */
 record MutatedArchives(List<ApplicationArchive> archives, IndexView index) {
+
+    private static final List<String> USUAL_SOURCE_DIRECTORIES = List.of("src/main/java", "src/main/kotlin",
+            "src/main/scala", "src/main/resources");
 
     static MutatedArchives of(ApplicationArchivesBuildItem applicationArchives) {
         List<ApplicationArchive> mutated = new ArrayList<>();
@@ -52,6 +57,35 @@ record MutatedArchives(List<ApplicationArchive> archives, IndexView index) {
             }
         }
         return null;
+    }
+
+    /**
+     * Where the sources and the resources of the modules are: the directories that the build tool names, and
+     * the usual ones for a module whose build tool does not say.
+     *
+     * @param projectDirectory the directory of the module that has the tests
+     */
+    Set<Path> sourceDirectories(Path projectDirectory) {
+        Set<Path> directories = new LinkedHashSet<>();
+        for (ApplicationArchive archive : archives) {
+            ResolvedDependency dependency = archive.getResolvedDependency();
+            WorkspaceModule module = dependency == null ? null : dependency.getWorkspaceModule();
+            ArtifactSources sources = module == null ? null : module.getMainSources();
+            if (sources != null) {
+                for (SourceDir directory : sources.getSourceDirs()) {
+                    directories.add(directory.getDir().toAbsolutePath().normalize());
+                }
+                for (SourceDir directory : sources.getResourceDirs()) {
+                    directories.add(directory.getDir().toAbsolutePath().normalize());
+                }
+            }
+        }
+        for (Path moduleDirectory : moduleDirectories(projectDirectory)) {
+            for (String usual : USUAL_SOURCE_DIRECTORIES) {
+                directories.add(moduleDirectory.resolve(usual));
+            }
+        }
+        return directories;
     }
 
     /**

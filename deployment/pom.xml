@@ -58,6 +58,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>io.stryker-mutator</groupId>
+            <artifactId>mutation-testing-elements</artifactId>
+            <version>${mutation-testing-elements.version}</version>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-devui-test-spi</artifactId>
             <scope>test</scope>

@@ -141,6 +141,7 @@
                         <configuration>
                             <systemPropertyVariables>
                                 <quarkus.mutation-testing.enabled>true</quarkus.mutation-testing.enabled>
+                                <quarkus.mutation-testing.report.formats>console,xml,json,html</quarkus.mutation-testing.report.formats>
                             </systemPropertyVariables>
                         </configuration>
                     </execution>

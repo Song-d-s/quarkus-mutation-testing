@@ -113,6 +113,22 @@ class MutationRunReportCheck {
         assertThat(lines).allMatch(line -> line > 1);
     }
 
+    @Test
+    void theMutantsAreAlsoWrittenWhereTheyAreInTheSourceAndShownInAPageOfItsOwn() throws IOException {
+        String json = Files.readString(report().resolveSibling("mutations.json"));
+
+        assertThat(json).contains(
+                "\"src/main/java/io/quarkiverse/mutationtesting/it/VerdictsResource.java\":{\"language\":\"java\","
+                        + "\"source\":\"package io.quarkiverse.mutationtesting.it;",
+                "{\"id\":\"" + VERDICTS + "unchecked:jakarta.annotation.security.RolesAllowed\","
+                        + "\"mutatorName\":\"RemoveSecurityAnnotation\","
+                        + "\"description\":\"removed @RolesAllowed from the method\","
+                        + "\"location\":{\"start\":{\"line\":20,\"column\":5},\"end\":{\"line\":20,\"column\":27}},"
+                        + "\"status\":\"Survived\",\"coveredBy\":[\"" + PACKAGE + "VerdictsTest#");
+        assertThat(Files.readString(report().resolveSibling("mutations.html")))
+                .contains("customElements.define", "<mutation-test-report-app", ".report = " + json + ";");
+    }
+
     private static String text(Element mutation, String name) {
         return mutation.getElementsByTagName(name).item(0).getTextContent();
     }

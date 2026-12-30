@@ -9,6 +9,7 @@
 - There is no separate goal or task. The mutants run inside the normal run of the tests: `mvn test -Dquarkus.mutation-testing.enabled=true`, or `QUARKUS_MUTATION_TESTING_ENABLED=true ./gradlew test`.
 - Only `@QuarkusTest` classes are repeated for the mutants, in the same application, without starting it again.
 - The run ends with a summary, and writes one line for every mutant to `target/mutation-testing/mutations.tsv` (`build/mutation-testing/mutations.tsv` with Gradle).
+- `quarkus.mutation-testing.report.formats=console,xml,html` also writes `mutations.html`, a page that shows the mutants in the sources. `json` writes the same report as `mutations.json`.
 - Keep a run short with `quarkus.mutation-testing.scope=changed` (only the classes that changed against the default branch), `quarkus.mutation-testing.max-mutants` or `quarkus.mutation-testing.time-budget`.
 
 ### What Each Result Asks For
