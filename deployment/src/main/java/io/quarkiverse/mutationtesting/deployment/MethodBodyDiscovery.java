@@ -13,7 +13,6 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
-import org.jboss.jandex.PrimitiveType;
 import org.jboss.jandex.Type;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
@@ -31,14 +30,27 @@ final class MethodBodyDiscovery {
 
     private static final Set<String> OBJECT_METHODS = Set.of("equals", "hashCode", "toString", "clone", "finalize");
 
-    private static final Set<DotName> ZERO_BOXED_TYPES = Set.of(
+    private static final List<String> NOTHING = List.of("method-body(void)");
+
+    private static final List<String> FALSE_AND_TRUE = List.of("method-body(false)", "method-body(true)");
+
+    private static final List<String> ZERO_AND_ONE = List.of("method-body(0)", "method-body(1)");
+
+    private static final List<String> ZERO = List.of("method-body(0)");
+
+    private static final List<String> EMPTY_AND_NOT_EMPTY = List.of("method-body(empty)", "method-body(A)");
+
+    private static final List<String> EMPTY = List.of("method-body(empty)");
+
+    private static final List<String> NULL = List.of("method-body(null)");
+
+    private static final Set<DotName> NUMBER_BOXED_TYPES = Set.of(
             DotNames.JAVA_LANG_BYTE,
             DotNames.JAVA_LANG_SHORT,
             DotNames.JAVA_LANG_INTEGER,
             DotNames.JAVA_LANG_LONG,
             DotNames.JAVA_LANG_FLOAT,
-            DotNames.JAVA_LANG_DOUBLE,
-            DotNames.JAVA_LANG_CHARACTER);
+            DotNames.JAVA_LANG_DOUBLE);
 
     private static final Set<DotName> EMPTY_TYPES = Set.of(
             DotNames.JAVA_UTIL_OPTIONAL,
@@ -83,26 +95,39 @@ final class MethodBodyDiscovery {
                 && (flags & BRIDGE_FLAG) == 0;
     }
 
-    static String replacementLabel(Type returnType) {
+    /**
+     * What the body of a method with this return type is replaced with, one mutant for each. A type with two
+     * values has both, because a test that only checks one of them kills the mutant of the other and leaves
+     * the method looking tested.
+     */
+    static List<String> replacementLabels(Type returnType) {
         if (returnType.kind() == Type.Kind.VOID || DotNames.JAVA_LANG_VOID.equals(returnType.name())) {
-            return "method-body(void)";
+            return NOTHING;
         }
         if (returnType.kind() == Type.Kind.PRIMITIVE) {
-            return returnType.asPrimitiveType().primitive() == PrimitiveType.Primitive.BOOLEAN
-                    ? "method-body(false)"
-                    : "method-body(0)";
+            return switch (returnType.asPrimitiveType().primitive()) {
+                case BOOLEAN -> FALSE_AND_TRUE;
+                case CHAR -> ZERO;
+                default -> ZERO_AND_ONE;
+            };
         }
         DotName name = returnType.name();
         if (DotNames.JAVA_LANG_BOOLEAN.equals(name)) {
-            return "method-body(false)";
+            return FALSE_AND_TRUE;
         }
-        if (ZERO_BOXED_TYPES.contains(name)) {
-            return "method-body(0)";
+        if (DotNames.JAVA_LANG_CHARACTER.equals(name)) {
+            return ZERO;
+        }
+        if (NUMBER_BOXED_TYPES.contains(name)) {
+            return ZERO_AND_ONE;
+        }
+        if (DotNames.JAVA_LANG_STRING.equals(name)) {
+            return EMPTY_AND_NOT_EMPTY;
         }
         if (EMPTY_TYPES.contains(name)) {
-            return "method-body(empty)";
+            return EMPTY;
         }
-        return "method-body(null)";
+        return NULL;
     }
 
     static Map<Mutant, Switchability> mutants(IndexView rootIndex, Collection<BeanInfo> beans,
@@ -127,9 +152,10 @@ final class MethodBodyDiscovery {
                 if (!isEligibleMethod(method)) {
                     continue;
                 }
-                discovered.add(new Mutant(className, method.name(), method.descriptor(),
-                        replacementLabel(method.returnType()), ActiveMutant.ON_METHOD_BODY,
-                        MutantDiscovery.isOverloaded(method)));
+                for (String label : replacementLabels(method.returnType())) {
+                    discovered.add(new Mutant(className, method.name(), method.descriptor(), label,
+                            ActiveMutant.ON_METHOD_BODY, MutantDiscovery.isOverloaded(method)));
+                }
             }
         }
         List<Mutant> sorted = new ArrayList<>(discovered);

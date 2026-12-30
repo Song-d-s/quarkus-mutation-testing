@@ -27,23 +27,23 @@ class MethodBodyDiscoveryTest {
         Index index = Index.of(SampleService.class);
         ClassInfo clazz = index.getClassByName(DotName.createSimple(SampleService.class));
 
-        assertThat(label(clazz, "perform")).isEqualTo("method-body(void)");
-        assertThat(label(clazz, "performBoxed")).isEqualTo("method-body(void)");
-        assertThat(label(clazz, "isReady")).isEqualTo("method-body(false)");
-        assertThat(label(clazz, "isReadyBoxed")).isEqualTo("method-body(false)");
-        assertThat(label(clazz, "count")).isEqualTo("method-body(0)");
-        assertThat(label(clazz, "total")).isEqualTo("method-body(0)");
-        assertThat(label(clazz, "boxedNumber")).isEqualTo("method-body(0)");
-        assertThat(label(clazz, "findName")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "findCode")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "items")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "tags")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "attributes")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "stream")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "multi")).isEqualTo("method-body(empty)");
-        assertThat(label(clazz, "uni")).isEqualTo("method-body(null)");
-        assertThat(label(clazz, "stage")).isEqualTo("method-body(null)");
-        assertThat(label(clazz, "greet")).isEqualTo("method-body(null)");
+        assertThat(labels(clazz, "perform")).containsExactly("method-body(void)");
+        assertThat(labels(clazz, "performBoxed")).containsExactly("method-body(void)");
+        assertThat(labels(clazz, "isReady")).containsExactly("method-body(false)", "method-body(true)");
+        assertThat(labels(clazz, "isReadyBoxed")).containsExactly("method-body(false)", "method-body(true)");
+        assertThat(labels(clazz, "count")).containsExactly("method-body(0)", "method-body(1)");
+        assertThat(labels(clazz, "total")).containsExactly("method-body(0)", "method-body(1)");
+        assertThat(labels(clazz, "boxedNumber")).containsExactly("method-body(0)", "method-body(1)");
+        assertThat(labels(clazz, "findName")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "findCode")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "items")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "tags")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "attributes")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "stream")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "multi")).containsExactly("method-body(empty)");
+        assertThat(labels(clazz, "uni")).containsExactly("method-body(null)");
+        assertThat(labels(clazz, "stage")).containsExactly("method-body(null)");
+        assertThat(labels(clazz, "greet")).containsExactly("method-body(empty)", "method-body(A)");
 
         assertThat(MethodBodyDiscovery.isEligibleMethod(method(clazz, "helper"))).isFalse();
         assertThat(MethodBodyDiscovery.isEligibleMethod(method(clazz, "staticHelper"))).isFalse();
@@ -52,8 +52,8 @@ class MethodBodyDiscoveryTest {
         assertThat(MethodBodyDiscovery.isEligibleMethod(method(clazz, "greet"))).isTrue();
     }
 
-    private static String label(ClassInfo clazz, String name) {
-        return MethodBodyDiscovery.replacementLabel(method(clazz, name).returnType());
+    private static List<String> labels(ClassInfo clazz, String name) {
+        return MethodBodyDiscovery.replacementLabels(method(clazz, name).returnType());
     }
 
     private static MethodInfo method(ClassInfo clazz, String name) {

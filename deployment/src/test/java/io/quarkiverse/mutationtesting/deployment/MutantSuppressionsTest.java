@@ -86,6 +86,16 @@ class MutantSuppressionsTest {
         assertThat(MutantSuppressions.matchesTarget(CANCEL_TX, service + "#cancel()")).isTrue();
     }
 
+    @Test
+    void aLabelWithoutItsValueMatchesTheMutantOfEveryValue() {
+        String service = AnnotatedService.class.getName();
+        Mutant alwaysTrue = new Mutant(service, "isOpen", "()Z", "method-body(true)", ActiveMutant.ON_METHOD_BODY);
+
+        assertThat(MutantSuppressions.matchesTarget(alwaysTrue, service + "#isOpen:method-body")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(alwaysTrue, service + "#isOpen:method-body(true)")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(alwaysTrue, service + "#isOpen:method-body(false)")).isFalse();
+    }
+
     private static Index index(Class<?>... classes) throws IOException {
         Indexer indexer = new Indexer();
         for (Class<?> type : classes) {
