@@ -74,11 +74,12 @@ public final class PitXmlReport {
             }
             String[] source = sourceOf.get(method);
             boolean killed = entry.status() == Status.KILLED;
+            boolean detected = killed || entry.status() == Status.TIMED_OUT;
             int tests = entry.status() == Status.NO_COVERAGE || entry.status() == Status.NOT_RUN ? 0
                     : testsReaching.getOrDefault(mutant.method(), Set.of()).size();
             String sourceFile = mutant.parameterIndex() == ActiveMutant.ON_CONFIG ? "application.properties"
                     : (source == null ? sourceFileOf(mutant.className()) : source[3]);
-            lines.add("<mutation detected='" + killed + "' status='" + pitStatus(entry.status())
+            lines.add("<mutation detected='" + detected + "' status='" + pitStatus(entry.status())
                     + "' numberOfTestsRun='" + tests + "'>"
                     + element("sourceFile", sourceFile)
                     + element("mutatedClass", mutant.className())

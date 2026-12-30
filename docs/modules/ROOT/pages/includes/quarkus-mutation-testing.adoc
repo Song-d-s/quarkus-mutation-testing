@@ -299,6 +299,50 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-quarkus-mutation-testing_quarkus-mutation-testing[icon:question-circle[title=More information about the Duration format]]
 |
 
+a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-timeout-factor]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-timeout-factor[`+++quarkus.mutation-testing.timeout-factor+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++quarkus.mutation-testing.timeout-factor+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How many times the time that a test took without a mutant it may take with one. The test is stopped after that time plus `timeout-constant`, and the mutant is reported as timed out, which counts as killed.
+
+A test is stopped with an interrupt, after the mutant is switched off, so a test that does not react to either goes on. The report is then written after `timeout-constant` once more, with the mutants that were not tried as not run. With `0` no test is stopped, as when a test is looked at in a debugger.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QUARKUS_MUTATION_TESTING_TIMEOUT_FACTOR+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QUARKUS_MUTATION_TESTING_TIMEOUT_FACTOR+++`
+endif::add-copy-button-to-env-var[]
+--
+|double
+|`+++1.25+++`
+
+a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-timeout-constant]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-timeout-constant[`+++quarkus.mutation-testing.timeout-constant+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++quarkus.mutation-testing.timeout-constant+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The time that is added to the time that a test may take with a mutant, see `timeout-factor`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QUARKUS_MUTATION_TESTING_TIMEOUT_CONSTANT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QUARKUS_MUTATION_TESTING_TIMEOUT_CONSTANT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-quarkus-mutation-testing_quarkus-mutation-testing[icon:question-circle[title=More information about the Duration format]]
+|`+++10S+++`
+
 a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-fail-under]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-fail-under[`+++quarkus.mutation-testing.fail-under+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++quarkus.mutation-testing.fail-under+++[]

@@ -100,6 +100,24 @@ public interface MutationTestingBuildTimeConfig {
     Optional<Duration> timeBudget();
 
     /**
+     * How many times the time that a test took without a mutant it may take with one. The test is stopped
+     * after that time plus {@code timeout-constant}, and the mutant is reported as timed out, which counts as
+     * killed.
+     * <p>
+     * A test is stopped with an interrupt, after the mutant is switched off, so a test that does not react to
+     * either goes on. The report is then written after {@code timeout-constant} once more, with the mutants
+     * that were not tried as not run. With {@code 0} no test is stopped, as when a test is looked at in a debugger.
+     */
+    @WithDefault("1.25")
+    double timeoutFactor();
+
+    /**
+     * The time that is added to the time that a test may take with a mutant, see {@code timeout-factor}.
+     */
+    @WithDefault("10s")
+    Duration timeoutConstant();
+
+    /**
      * The least share of killed mutants, in percent from {@code 0} to {@code 100}, below which the run of the
      * tests fails. The result does not fail it when this is not set.
      * <p>

@@ -38,6 +38,17 @@ public @interface MutationRun {
     long timeBudgetMillis() default RunLimit.NONE;
 
     /**
+     * How many times the time that a test took without a mutant it may take with one, or {@code 0} for a test
+     * that is never stopped.
+     */
+    double timeoutFactor() default 1.25;
+
+    /**
+     * The milliseconds that are added to the time that a test may take with a mutant.
+     */
+    long timeoutConstantMillis() default 10_000;
+
+    /**
      * The least share of killed mutants, in percent, or {@link Thresholds#NONE}.
      */
     int failUnder() default Thresholds.NONE;

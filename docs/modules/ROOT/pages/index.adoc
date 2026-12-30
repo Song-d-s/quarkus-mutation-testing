@@ -169,6 +169,11 @@ The summary names the test classes that reach the method, which is where the mis
 |No test calls the method.
 |Write a test for the method, or leave the class out if it is not meant to be tested here.
 
+|Timed out
+|A test that reaches the method took much longer with the mutant than without it and was stopped. The mutant counts
+as killed.
+|Nothing, if the test waits for something that the annotation is responsible for. See <<limits>>.
+
 |Undecided
 |The tests that reach the method also fail without a mutant when they run a second time, so their failure says
 nothing about the mutant.
@@ -384,6 +389,22 @@ them, and `mutations.tsv` names them.
 With `max-mutants=0` no mutant is tried and every test runs once. The report then lists the annotated methods that
 no test reaches.
 
+A mutant can make a test wait for something that never happens, as a test that polls until an order is saved. So a
+test with a mutant has a time limit of its own, taken from the time that it took without a mutant:
+
+[source,properties]
+----
+quarkus.mutation-testing.timeout-factor=1.25
+quarkus.mutation-testing.timeout-constant=10s
+----
+
+These are the defaults: a test that took 2 seconds may take 12.5 seconds with a mutant. When the time is over, the
+mutant is switched off, the thread of the test is interrupted, and the mutant is reported as timed out, which counts
+as killed. No other test of the class runs with that mutant. A test that reacts to neither, as one that waits for an
+answer that the application never sends, still does not end. The report is then written after `timeout-constant`
+once more, with the mutants that were not tried as not run, so that it is there whatever ends the build. With `timeout-factor=0` no test is stopped, which is
+what a test in a debugger needs.
+
 [[thresholds]]
 == Failing the build on the result
 
@@ -397,7 +418,7 @@ quarkus.mutation-testing.fail-on-uncovered=true
 ----
 
 `fail-under` is the least share of killed mutants, in percent. It is counted among the mutants that the tests
-decided, the ones that were killed and the ones that survived, so a mutant that is undecided, not run, not switched
+decided, the ones that were killed or timed out and the ones that survived, so a mutant that is undecided, not run, not switched
 or without coverage does not change it. `fail-on-uncovered` fails the run when no test reaches a mutant. Together
 with `max-mutants=0` it makes sure that a test reaches every annotated method, without trying a mutant.
 

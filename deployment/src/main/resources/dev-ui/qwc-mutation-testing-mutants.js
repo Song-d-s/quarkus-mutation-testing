@@ -11,6 +11,7 @@ import 'qui-badge';
 
 const RESULTS = {
     KILLED: { label: 'Killed', level: 'success' },
+    TIMED_OUT: { label: 'Timed out', level: 'success' },
     SURVIVED: { label: 'Survived', level: 'error' },
     UNDECIDED: { label: 'Undecided', level: 'warning' },
     NO_COVERAGE: { label: 'No coverage', level: 'warning' },

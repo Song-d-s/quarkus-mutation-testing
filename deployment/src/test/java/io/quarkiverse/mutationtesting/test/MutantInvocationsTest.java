@@ -13,7 +13,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -73,9 +75,15 @@ public class MutantInvocationsTest {
 
     private static final List<String> REPETITIONS = new CopyOnWriteArrayList<>();
 
+    private static final ThreadLocal<String> MUTANT_OF_THE_CALL = new ThreadLocal<>();
+
     private static volatile boolean killSave = true;
 
     private static volatile boolean flakyOnce;
+
+    private static volatile boolean ignoresTheInterrupt;
+
+    private static volatile boolean released;
 
     private static Path mutantsOfTheApplication;
 
@@ -365,6 +373,49 @@ public class MutantInvocationsTest {
     }
 
     @Test
+    public void aTestThatDoesNotEndWithAMutantIsStoppedAndTheMutantTimedOut() throws IOException {
+        for (boolean ignored : List.of(false, true)) {
+            resetState();
+            writeMutants(SAVE);
+            killSave = false;
+            ignoresTheInterrupt = ignored;
+            SummaryGeneratingListener summary = new SummaryGeneratingListener();
+            LauncherFactory.create(WITHOUT_SESSION_LISTENERS).execute(LauncherDiscoveryRequestBuilder.request()
+                    .selectors(selectClass(WaitingCase.class)).build(), summary);
+
+            assertThat(summary.getSummary().getFailures()).isEmpty();
+            assertThat(MutationReport.read(Path.of(REPORT))).containsExactly(
+                    new Entry(SAVE, Status.TIMED_OUT, WaitingCase.class.getName() + "#firstWaitsForWhatWasSaved()"));
+            assertThat(REPETITIONS).filteredOn(repetition -> repetition.endsWith(SAVE.name())).hasSize(1);
+            assertThat(Thread.currentThread().isInterrupted()).isFalse();
+        }
+    }
+
+    @Test
+    public void theReportIsWrittenWhileATestThatWasStoppedGoesOn() throws Exception {
+        writeMutants(SAVE, REFUND);
+        killSave = false;
+        released = false;
+        CompletableFuture<Void> run = CompletableFuture.runAsync(() -> LauncherFactory.create(WITHOUT_SESSION_LISTENERS)
+                .execute(LauncherDiscoveryRequestBuilder.request().selectors(selectClass(StuckCase.class)).build()));
+        try {
+            Path report = Path.of(REPORT);
+            for (int tries = 0; tries < 200 && !Files.exists(report); tries++) {
+                Thread.sleep(50);
+            }
+
+            assertThat(MutationReport.read(report)).extracting(Entry::mutant, Entry::status)
+                    .containsExactly(tuple(SAVE, Status.TIMED_OUT), tuple(REFUND, Status.NOT_RUN));
+        } finally {
+            released = true;
+            run.get(30, TimeUnit.SECONDS);
+        }
+
+        assertThat(MutationReport.read(Path.of(REPORT))).extracting(Entry::mutant, Entry::status)
+                .containsExactly(tuple(SAVE, Status.TIMED_OUT), tuple(REFUND, Status.SURVIVED));
+    }
+
+    @Test
     public void failsRunWhenNonRepeatableTestsAreConfiguredToFail() throws IOException {
         writeMutants(SAVE);
         killSave = false;
@@ -390,6 +441,7 @@ public class MutantInvocationsTest {
 
     static void call(Class<?> testClass, Mutant... reached) {
         String mutant = System.getProperty(ActiveMutant.PROPERTY);
+        MUTANT_OF_THE_CALL.set(mutant);
         REPETITIONS.add(testClass.getSimpleName() + (mutant == null ? " without a mutant" : " with " + mutant));
         try {
             for (Mutant target : reached) {
@@ -517,6 +569,46 @@ public class MutantInvocationsTest {
 
     @MutationRun(report = REPORT, repeatEveryTest = true)
     static class EveryTestCase extends ThreeTestsCase {
+    }
+
+    @MutationRun(report = REPORT, timeoutConstantMillis = 300)
+    @TestMethodOrder(MethodOrderer.MethodName.class)
+    static class WaitingCase {
+
+        @Test
+        void thenSaves() {
+            save(WaitingCase.class);
+        }
+
+        /**
+         * Polls for what only a transaction leaves behind, either in a way that an interrupt ends or in one
+         * that only ends when the mutant is off.
+         */
+        @Test
+        void firstWaitsForWhatWasSaved() throws InterruptedException {
+            save(WaitingCase.class);
+            while (SAVE.name().equals(System.getProperty(ActiveMutant.PROPERTY))) {
+                if (ignoresTheInterrupt) {
+                    Thread.interrupted();
+                    Thread.onSpinWait();
+                } else {
+                    Thread.sleep(60_000);
+                }
+            }
+        }
+    }
+
+    @MutationRun(report = REPORT, timeoutConstantMillis = 300)
+    static class StuckCase {
+
+        @Test
+        void goesOnWhateverHappens() {
+            call(StuckCase.class, SAVE, REFUND);
+            while (SAVE.name().equals(MUTANT_OF_THE_CALL.get()) && !released) {
+                Thread.interrupted();
+                Thread.onSpinWait();
+            }
+        }
     }
 
     @MutationRun(report = REPORT, nonRepeatableTests = "fail")

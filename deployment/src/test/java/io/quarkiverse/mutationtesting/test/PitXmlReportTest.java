@@ -218,6 +218,15 @@ class PitXmlReportTest {
     }
 
     @Test
+    void aMutantThatTimedOutIsDetectedWithoutAKillingTest() {
+        List<Entry> entries = List.of(new Entry(new Mutant(SERVICE, "cancel", "()V",
+                "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD), Status.TIMED_OUT, ROLLS_BACK));
+
+        assertThat(PitXmlReport.lines(entries, List.of(), List.of()).get(2))
+                .contains("detected='true' status='TIMED_OUT'", "<killingTest/>");
+    }
+
+    @Test
     void omitsLikelyEquivalentMutantsFromMutationsXml() {
         List<Entry> entries = List.of(
                 new Entry(new Mutant(SERVICE, "list", "()Ljava/util/List;", "jakarta.transaction.Transactional",

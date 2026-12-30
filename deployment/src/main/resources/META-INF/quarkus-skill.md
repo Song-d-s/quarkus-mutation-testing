@@ -17,6 +17,7 @@
 - `NO_COVERAGE`: no test calls the method. Write a test for the method first.
 - `UNDECIDED`: the test that reaches the method also fails without a mutant when it runs a second time in the same application, so it decides nothing. Make it repeatable: most often it depends on data that an earlier run left behind. `non-repeatable-tests.txt` next to the report lists these tests.
 - `NOT_RUN`: the run was at `max-mutants` or `time-budget` before the mutant was tried. Raise the limit or run it on its own.
+- `TIMED_OUT`: a test did not end in time with the mutant and was stopped. It counts as killed. `quarkus.mutation-testing.timeout-factor=0` switches the limit off, as for a test in a debugger.
 - `KILLED`, `NOT_SWITCHED`, `SUPPRESSED` and `LIKELY_EQUIVALENT` need no test.
 
 ### Working With the Dev MCP Tools

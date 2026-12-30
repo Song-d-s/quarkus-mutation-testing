@@ -26,7 +26,8 @@ public record Thresholds(int failUnder, boolean failOnUncovered) {
 
     /**
      * Why the result of the run fails it, if it does. The share of killed mutants is counted among the
-     * mutants that the tests decided, the ones that were killed and the ones that survived.
+     * mutants that the tests decided, the ones that were killed and the ones that survived. A mutant that
+     * timed out counts as killed.
      */
     public Optional<String> failure(List<Entry> entries) {
         int killed = 0;
@@ -34,7 +35,7 @@ public record Thresholds(int failUnder, boolean failOnUncovered) {
         int withoutCoverage = 0;
         for (Entry entry : entries) {
             switch (entry.status()) {
-                case KILLED -> killed++;
+                case KILLED, TIMED_OUT -> killed++;
                 case SURVIVED -> survived++;
                 case NO_COVERAGE -> withoutCoverage++;
                 default -> {
