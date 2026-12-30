@@ -283,12 +283,13 @@ class MutantDiscoveryTest {
     }
 
     @Test
-    void theSecurityAnnotationOfAWebSocketEndpointIsNotSwitchedBecauseOnlyTheUpgradeChecksIt() throws IOException {
-        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(SecuredEndpoint.class),
-                MutantSelection.everything());
+    void theSecurityAnnotationOfAWebSocketEndpointIsSwitchedUnlessTheEndpointHasAnIdOfItsOwn() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(
+                Index.of(SecuredEndpoint.class, SecuredEndpoint.WithAnId.class), MutantSelection.everything());
 
-        assertThat(found).containsExactly(Map.entry(
-                new Mutant(PACKAGE + "SecuredEndpoint", "", "", "io.quarkus.security.Authenticated", ActiveMutant.ON_CLASS),
-                Switchability.CHECKED_ON_THE_UPGRADE));
+        assertThat(found.entrySet()).extracting(entry -> entry.getKey().name(), Map.Entry::getValue).containsExactly(
+                tuple(PACKAGE + "SecuredEndpoint:io.quarkus.security.Authenticated", Switchability.SWITCHABLE),
+                tuple(PACKAGE + "SecuredEndpoint$WithAnId:io.quarkus.security.Authenticated",
+                        Switchability.CHECKED_ON_THE_UPGRADE));
     }
 }

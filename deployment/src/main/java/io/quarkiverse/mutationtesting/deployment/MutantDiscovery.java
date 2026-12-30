@@ -206,7 +206,9 @@ final class MutantDiscovery {
         DotName annotation = dropsTheRoles ? DotNames.ROLES_ALLOWED : DotName.createSimple(mutant.annotation());
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
             if (SECURITY_ON_METHOD.contains(annotation)) {
-                return index.getClassByName(mutant.className()).hasDeclaredAnnotation(DotNames.WEB_SOCKET)
+                AnnotationInstance endpoint = index.getClassByName(mutant.className())
+                        .declaredAnnotation(DotNames.WEB_SOCKET);
+                return endpoint != null && endpoint.value("endpointId") != null
                         ? Switchability.CHECKED_ON_THE_UPGRADE
                         : Switchability.SWITCHABLE;
             }

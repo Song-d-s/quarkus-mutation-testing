@@ -451,8 +451,10 @@ would not behave like deleting it:
 
 * the class carries `@PermissionsAllowed` with `params`, a custom `permission` class, or a `@PermissionChecker` that
   takes arguments of the method,
-* the class is a WebSockets Next endpoint and the annotation is a security annotation on the class, which does not
-  secure its methods: it is checked once, when the connection is opened,
+* the class is a WebSockets Next endpoint with an `endpointId` of its own and the annotation is a security
+  annotation on the class. It is checked once, when the connection is opened, by a check that WebSockets Next
+  keeps by that id. Without an `endpointId` the mutant is tried, and a test kills it when it expects the
+  connection to be refused,
 * the constraint is made of other constraints, as one for a code that carries `@NotBlank` and `@Size`. A
   violation names one of those, so it cannot be told from the one of the same constraint written next to it,
 * the annotation is `@AuthorizationPolicy`, whose policy the HTTP layer applies and not a security check,

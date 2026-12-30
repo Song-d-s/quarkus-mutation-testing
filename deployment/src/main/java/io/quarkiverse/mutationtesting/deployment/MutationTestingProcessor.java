@@ -3,6 +3,7 @@ package io.quarkiverse.mutationtesting.deployment;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,6 +46,7 @@ import io.quarkiverse.mutationtesting.runtime.SwitchableSecurityCheckStorage;
 import io.quarkiverse.mutationtesting.runtime.SwitchableTransactionInnerInterceptor;
 import io.quarkiverse.mutationtesting.runtime.SwitchableTransactionOuterInterceptor;
 import io.quarkiverse.mutationtesting.runtime.SwitchableTransactional;
+import io.quarkiverse.mutationtesting.runtime.SwitchableUpgradeChecks;
 import io.quarkiverse.mutationtesting.runtime.SwitchableValidator;
 import io.quarkiverse.mutationtesting.runtime.Thresholds;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
@@ -84,6 +86,7 @@ import io.smallrye.classfile.ClassTransform;
 import io.smallrye.classfile.CodeBuilder;
 import io.smallrye.classfile.CodeElement;
 import io.smallrye.classfile.CodeTransform;
+import io.smallrye.classfile.MethodModel;
 import io.smallrye.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import io.smallrye.classfile.extras.reflect.AccessFlag;
 import io.smallrye.common.annotation.Identifier;
@@ -94,6 +97,8 @@ class MutationTestingProcessor {
     private static final ClassDesc MUTATION_RUN = ClassDesc.ofDescriptor(MutationRun.class.descriptorString());
     private static final ClassDesc SWITCHABLE_HTTP_PERMISSION_POLICY = ClassDesc
             .ofDescriptor(SwitchableHttpPermissionPolicy.class.descriptorString());
+    private static final String SECURITY_HTTP_UPGRADE_CHECK = "io.quarkus.websockets.next.runtime.SecurityHttpUpgradeCheck";
+
     private static final String ABSTRACT_PATH_MATCHING_POLICY = "io.quarkus.vertx.http.runtime.security.AbstractPathMatchingHttpSecurityPolicy";
     private static final Set<String> METHODS_THAT_READ_THE_PERMISSIONS = Set.of("checkPermissions", "getAuthMechanisms");
     private static final MethodTypeDesc HTTP_PERMISSION_POLICY_IN_FORCE = MethodTypeDesc.ofDescriptor(
@@ -138,6 +143,59 @@ class MutationTestingProcessor {
                         .build());
             }
         }
+    }
+
+    /**
+     * WebSockets Next checks the security annotation of the class of an endpoint when the connection is opened,
+     * with checks that it gets from the build and keeps to itself. The constructor that receives them is made
+     * to wrap them, so that the mutant of that annotation can be tried.
+     */
+    @BuildStep(onlyIf = { IsTest.class, MutantsRun.class })
+    void makeUpgradeChecksSwitchable(Capabilities capabilities,
+            BuildProducer<BytecodeTransformerBuildItem> bytecodeTransformers) {
+        if (capabilities.isPresent(Capability.SECURITY) && capabilities.isPresent(Capability.WEBSOCKETS_NEXT)) {
+            bytecodeTransformers.produce(new BytecodeTransformerBuildItem.Builder()
+                    .setClassToTransform(SECURITY_HTTP_UPGRADE_CHECK)
+                    .setInputTransformer((className, original) -> withSwitchableUpgradeChecks(original))
+                    .build());
+        }
+    }
+
+    static byte[] withSwitchableUpgradeChecks(byte[] original) {
+        ClassFile classFile = ClassFile.of();
+        ClassModel model = classFile.parse(original);
+        boolean takesTheChecks = false;
+        for (MethodModel method : model.methods()) {
+            takesTheChecks |= isTheConstructorThatTakesTheChecks(method);
+        }
+        if (!takesTheChecks) {
+            throw new IllegalStateException(SECURITY_HTTP_UPGRADE_CHECK + " has no constructor with the checks of"
+                    + " the endpoints as its second parameter, so this version of Quarkus needs another way to"
+                    + " switch them. Please report it to quarkus-mutation-testing.");
+        }
+        return classFile.transformClass(model, ClassTransform.transformingMethodBodies(
+                MutationTestingProcessor::isTheConstructorThatTakesTheChecks,
+                new CodeTransform() {
+                    @Override
+                    public void atStart(CodeBuilder builder) {
+                        builder.aload(2)
+                                .invokestatic(ClassDesc.of(SwitchableUpgradeChecks.class.getName()), "of",
+                                        MethodTypeDesc.of(ConstantDescs.CD_Map, ConstantDescs.CD_Map))
+                                .astore(2);
+                    }
+
+                    @Override
+                    public void accept(CodeBuilder builder, CodeElement element) {
+                        builder.with(element);
+                    }
+                }));
+    }
+
+    private static boolean isTheConstructorThatTakesTheChecks(MethodModel method) {
+        MethodTypeDesc type = method.methodTypeSymbol();
+        return method.methodName().equalsString("<init>") && type.parameterCount() > 1
+                && type.parameterType(0).equals(ConstantDescs.CD_String)
+                && type.parameterType(1).equals(ConstantDescs.CD_Map);
     }
 
     /**
