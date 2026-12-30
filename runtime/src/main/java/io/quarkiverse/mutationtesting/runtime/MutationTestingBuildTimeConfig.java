@@ -187,7 +187,8 @@ public interface MutationTestingBuildTimeConfig {
         boolean transaction();
 
         /**
-         * Whether {@code @Valid} and the constraints of Jakarta Validation are mutated.
+         * Whether {@code @Valid} and the constraints are mutated: the ones of Jakarta Validation, the ones of
+         * Hibernate Validator and the ones that the application defines.
          */
         @WithDefault("true")
         boolean validation();
