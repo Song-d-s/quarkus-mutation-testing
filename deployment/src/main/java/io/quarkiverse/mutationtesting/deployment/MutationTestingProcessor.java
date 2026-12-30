@@ -422,6 +422,7 @@ class MutationTestingProcessor {
                 .collect(Collectors.joining(","));
         String nonRepeatableTests = config.nonRepeatableTests().name().toLowerCase(Locale.ROOT);
         boolean confirmKills = config.confirmKills();
+        boolean repeatEveryTest = config.repeatedTests() == MutationTestingBuildTimeConfig.RepeatedTests.ALL;
         try {
             Files.createDirectories(reportDirectory);
             Files.write(reportDirectory.resolve(PitXmlReport.SOURCES_FILE),
@@ -441,7 +442,8 @@ class MutationTestingProcessor {
             transformers.produce(new BytecodeTransformerBuildItem.Builder()
                     .setClassToTransform(testClass)
                     .setInputTransformer((className, original) -> withMutationRun(original, report, limit, thresholds,
-                            pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills))
+                            pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills,
+                            repeatEveryTest))
                     .build());
         }
     }
@@ -463,7 +465,7 @@ class MutationTestingProcessor {
 
     private static byte[] withMutationRun(byte[] original, String report, RunLimit limit, Thresholds thresholds,
             String pitXml, boolean markLikelyEquivalent, String reportFormats, String nonRepeatableTests,
-            boolean confirmKills) {
+            boolean confirmKills, boolean repeatEveryTest) {
         ClassFile classFile = ClassFile.of();
         ClassModel model = classFile.parse(original);
         List<Annotation> annotations = new ArrayList<>(model.findAttribute(Attributes.runtimeVisibleAnnotations())
@@ -477,7 +479,8 @@ class MutationTestingProcessor {
                 AnnotationElement.ofBoolean("markLikelyEquivalent", markLikelyEquivalent),
                 AnnotationElement.ofString("reportFormats", reportFormats),
                 AnnotationElement.ofString("nonRepeatableTests", nonRepeatableTests),
-                AnnotationElement.ofBoolean("confirmKills", confirmKills)));
+                AnnotationElement.ofBoolean("confirmKills", confirmKills),
+                AnnotationElement.ofBoolean("repeatEveryTest", repeatEveryTest)));
         return classFile.transformClass(model, ClassTransform
                 .dropping(element -> element instanceof RuntimeVisibleAnnotationsAttribute)
                 .andThen(ClassTransform.endHandler(builder -> builder

@@ -72,4 +72,9 @@ public @interface MutationRun {
      * Whether to confirm every mutant kill by running the mutant a second time.
      */
     boolean confirmKills() default false;
+
+    /**
+     * Whether every test of the class runs again with a mutant, and not only the ones that reach it.
+     */
+    boolean repeatEveryTest() default false;
 }

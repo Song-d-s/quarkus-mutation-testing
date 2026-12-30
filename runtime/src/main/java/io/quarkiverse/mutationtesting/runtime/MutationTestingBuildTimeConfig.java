@@ -170,6 +170,19 @@ public interface MutationTestingBuildTimeConfig {
     @WithDefault("false")
     boolean confirmKills();
 
+    /**
+     * Which tests of a class run again with a mutant: {@code reaching} runs the ones that reached the method of
+     * the mutant, and stops at the first of them that fails; {@code all} runs every test of the class. A class
+     * whose tests run in an order that it sets, with {@code @TestMethodOrder}, always runs all of them.
+     */
+    @WithDefault("reaching")
+    RepeatedTests repeatedTests();
+
+    enum RepeatedTests {
+        REACHING,
+        ALL
+    }
+
     interface Mutators {
 
         /**

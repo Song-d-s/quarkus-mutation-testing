@@ -122,6 +122,12 @@ With the property set, every `@QuarkusTest` class is repeated in the same applic
 . once for every mutant in one of those methods,
 . once more without a mutant, to find the tests that do not pass a second time.
 
+With a mutant, only the tests that reached its method run, and only until one of them fails, which is all it
+takes to kill the mutant. The last repetition is for the tests that ran with a mutant. The other tests are reported
+as skipped in those repetitions. A class that sets the order of its tests with `@TestMethodOrder`, or a build
+that sets `junit.jupiter.testmethod.order.default`, has every test repeated, because its tests may depend on each
+other, and `quarkus.mutation-testing.repeated-tests=all` does the same for every class.
+
 A class whose tests reach no mutant runs only once. A mutant that one test class killed is not tried again with the
 test classes that come after it, because nothing they find out would change its result.
 
@@ -518,8 +524,8 @@ report.
 == What a run costs
 
 A mutant does not start the application again. It repeats the test classes that reach its method, so a test class
-that reaches three mutants runs five times. In the sample module, the 10 tests become 38 executions for 8 mutants,
-5 of which are tried.
+that reaches three mutants runs five times, with only the tests that reach the mutant in the repetitions after the
+first. In the sample module, the 15 tests become 33 executions for 10 mutants, 9 of which are tried.
 
 On a generated application with 360 tests, the 200 mutants turned 12 to 14 seconds of `mvn test` into 22 to 24
 seconds. With 1800 tests and 1000 mutants, 23 seconds became 51 to 52 seconds. That is 30 to 60 milliseconds per

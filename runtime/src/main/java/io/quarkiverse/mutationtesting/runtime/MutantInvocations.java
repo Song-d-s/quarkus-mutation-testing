@@ -16,6 +16,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -24,13 +25,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.AfterClassTemplateInvocationCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeClassTemplateInvocationCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ClassTemplateInvocationContext;
 import org.junit.jupiter.api.extension.ClassTemplateInvocationContextProvider;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.DynamicTestInvocationContext;
+import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.Extension;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.InvocationInterceptor;
@@ -103,6 +108,8 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
     static final String MARK_LIKELY_EQUIVALENT_PROPERTY = "io.quarkiverse.mutationtesting.mark-likely-equivalent";
 
     public static final String REPORT_FORMATS_PROPERTY = "io.quarkiverse.mutationtesting.report-formats";
+
+    private static final ConditionEvaluationResult RUNS = ConditionEvaluationResult.enabled("It can notice the mutant");
 
     /**
      * Named with a string, and not with this class, because the test classes of different test profiles do
@@ -245,7 +252,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                             reportPath));
         }
         Repetitions repetitions = new Repetitions(testClass, reportPath,
-                new RunLimit(run.maxMutants(), run.timeBudgetMillis()), run.confirmKills());
+                new RunLimit(run.maxMutants(), run.timeBudgetMillis()), run.confirmKills(), run.repeatEveryTest());
         return StreamSupport.stream(Spliterators.spliteratorUnknownSize(repetitions, Spliterator.ORDERED), false);
     }
 
@@ -256,6 +263,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         private final Path coverageFile;
         private final RunLimit limit;
         private final boolean confirmKills;
+        private final boolean repeatEveryTest;
         private final long runStarted;
         private final String onlyMutant;
         private final Set<String> onlyClasses;
@@ -273,11 +281,13 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         private boolean started;
         private boolean finished;
 
-        Repetitions(Class<?> testClass, Path reportFile, RunLimit limit, boolean confirmKills) {
+        Repetitions(Class<?> testClass, Path reportFile, RunLimit limit, boolean confirmKills,
+                boolean repeatEveryTest) {
             this.testClass = testClass;
             this.reportFile = reportFile;
             this.limit = limit;
             this.confirmKills = confirmKills;
+            this.repeatEveryTest = repeatEveryTest;
             this.runStarted = runStarted();
             this.onlyMutant = System.getProperty(ONLY_MUTANT_PROPERTY);
             this.onlyClasses = parseClasses(System.getProperty(ONLY_CLASSES_PROPERTY));
@@ -492,7 +502,8 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
 
         private final class Repetition implements BeforeClassTemplateInvocationCallback,
                 AfterClassTemplateInvocationCallback, BeforeEachCallback, AfterEachCallback,
-                TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler, InvocationInterceptor {
+                TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler, InvocationInterceptor,
+                ExecutionCondition {
 
             private final Mutant mutant;
             private final boolean last;
@@ -533,6 +544,52 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                     confirmationFailures.put(mutant, ConcurrentHashMap.newKeySet());
                     toConfirm.add(mutant);
                 }
+            }
+
+            /**
+             * With a mutant, a test that did not reach its method cannot notice it, and once a test failed the
+             * mutant is killed. The last repetition is only there for the tests that ran with a mutant. The
+             * first repetition, a class that sets the order of its tests, and a mutant that was reached outside
+             * a test all run every test.
+             */
+            @Override
+            public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+                if (repeatEveryTest || mutant == null && !last || context.getTestMethod().isEmpty()
+                        || setsTheOrderOfItsTests(context)) {
+                    return RUNS;
+                }
+                String test = withoutInvocation(TestName.of(context.getUniqueId()));
+                if (last) {
+                    return ranWithAMutant(test) ? RUNS
+                            : ConditionEvaluationResult.disabled("It did not run with a mutant");
+                }
+                if (confirming) {
+                    return isAmong(failedWithMutant.get(mutant), test) ? RUNS
+                            : ConditionEvaluationResult.disabled("It did not fail with the mutant");
+                }
+                if (!reaches(mutant, test)) {
+                    return ConditionEvaluationResult.disabled("It does not reach the mutant");
+                }
+                for (String failed : failedWithMutant.get(mutant)) {
+                    if (!failedBeforeTheMutants.contains(failed)) {
+                        return ConditionEvaluationResult.disabled("The mutant is already killed");
+                    }
+                }
+                return RUNS;
+            }
+
+            private boolean ranWithAMutant(String test) {
+                for (Mutant tried : failedWithMutant.keySet()) {
+                    if (reaches(tried, test)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private boolean reaches(Mutant reached, String test) {
+                Set<String> reaching = testsReaching.getOrDefault(reached.method(), Set.of());
+                return isAmong(reaching, test) || wasReachedOutsideATest(reaching);
             }
 
             @Override
@@ -607,6 +664,51 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                 failedBeforeTheMutants.add(test);
                 throw throwable;
             }
+        }
+
+        private static boolean isAmong(Set<String> tests, String test) {
+            for (String candidate : tests) {
+                if (withoutInvocation(candidate).equals(test)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * What is reached before a test starts, as in a method with {@code @BeforeAll}, is recorded with the
+         * name of the test class alone, and then any test of the class may be the one that notices the mutant.
+         */
+        private static boolean wasReachedOutsideATest(Set<String> reaching) {
+            for (String candidate : reaching) {
+                if (candidate.indexOf('#') < 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * The name of the test method, for an invocation of a test with parameters or a dynamic test, which
+         * have their number after it.
+         */
+        private static String withoutInvocation(String test) {
+            int method = test.indexOf('#');
+            int closing = method < 0 ? -1 : test.indexOf(')', method);
+            return closing < 0 ? test : test.substring(0, closing + 1);
+        }
+
+        private static boolean setsTheOrderOfItsTests(ExtensionContext context) {
+            if (context.getConfigurationParameter(MethodOrderer.DEFAULT_ORDER_PROPERTY_NAME).isPresent()) {
+                return true;
+            }
+            for (Class<?> type = context.getRequiredTestClass(); type != null; type = type.getEnclosingClass()) {
+                Optional<TestMethodOrder> order = AnnotationSupport.findAnnotation(type, TestMethodOrder.class);
+                if (order.isPresent() && order.get().value() != MethodOrderer.Random.class) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static long runStarted() {
