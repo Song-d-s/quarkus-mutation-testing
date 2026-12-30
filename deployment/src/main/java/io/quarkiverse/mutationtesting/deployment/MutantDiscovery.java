@@ -36,7 +36,8 @@ final class MutantDiscovery {
             DotNames.ROLES_ALLOWED,
             DotNames.DENY_ALL,
             DotNames.AUTHENTICATED,
-            DotNames.PERMISSIONS_ALLOWED);
+            DotNames.PERMISSIONS_ALLOWED,
+            DotNames.PERMISSIONS_ALLOWED_LIST);
 
     /**
      * Prefixes and not classes, because each of them covers several packages of test annotations.
@@ -65,7 +66,7 @@ final class MutantDiscovery {
                 for (AnnotationInstance annotation : declaring.declaredAnnotations()) {
                     if (annotation.runtimeVisible()
                             && annotation.target().kind() == AnnotationTarget.Kind.CLASS
-                            && (selection.security() && SECURITY_ON_METHOD.contains(annotation.name())
+                            && (selection.security() && isSecurity(annotation.name())
                                     || selection.transaction() && DotNames.TRANSACTIONAL.equals(annotation.name()))) {
                         found.add(new Mutant(declaring.name().toString(), "", "", annotation.name().toString(),
                                 ActiveMutant.ON_CLASS));
@@ -183,9 +184,17 @@ final class MutantDiscovery {
     }
 
     private static boolean isMutated(DotName annotation, MutantSelection selection) {
-        return selection.security() && SECURITY_ON_METHOD.contains(annotation)
+        return selection.security() && isSecurity(annotation)
                 || selection.transaction() && DotNames.TRANSACTIONAL.equals(annotation)
                 || selection.validation() && (DotNames.VALID.equals(annotation) || isConstraint(annotation));
+    }
+
+    /**
+     * The policy that {@code @AuthorizationPolicy} names is applied by the HTTP layer and not by a security
+     * check, so its mutant is found and never switched.
+     */
+    private static boolean isSecurity(DotName annotation) {
+        return SECURITY_ON_METHOD.contains(annotation) || DotNames.AUTHORIZATION_POLICY.equals(annotation);
     }
 
     private static boolean isConstraint(DotName annotation) {

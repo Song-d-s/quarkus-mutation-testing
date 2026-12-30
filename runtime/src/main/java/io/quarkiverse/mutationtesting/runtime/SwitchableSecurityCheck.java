@@ -25,7 +25,8 @@ final class SwitchableSecurityCheck implements SecurityCheck {
             "jakarta.annotation.security.RolesAllowed",
             "jakarta.annotation.security.DenyAll",
             "io.quarkus.security.Authenticated",
-            "io.quarkus.security.PermissionsAllowed");
+            "io.quarkus.security.PermissionsAllowed",
+            "io.quarkus.security.PermissionsAllowed$List");
 
     private final SecurityCheck original;
     private final SecurityCheck checkWithoutAnnotation;

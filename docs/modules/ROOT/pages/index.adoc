@@ -405,7 +405,8 @@ summary.
 
 The extension takes away, one at a time:
 
-* `@RolesAllowed`, `@DenyAll`, `@Authenticated` and `@PermissionsAllowed` on a method or class,
+* `@RolesAllowed`, `@DenyAll`, `@Authenticated` and `@PermissionsAllowed` on a method or class. A
+  `@PermissionsAllowed` that is repeated is one mutant, which takes all of them away,
 * HTTP permissions configured with `quarkus.http.auth.permission.*` (other than `permit`),
 * `@Transactional` on a method or class,
 * `@Valid` and the constraints of `jakarta.validation.constraints` on a method, parameter, or field,
@@ -451,6 +452,7 @@ would not behave like deleting it:
   takes arguments of the method,
 * the class is a WebSockets Next endpoint and the annotation is a security annotation on the class, which does not
   secure its methods: it is checked once, when the connection is opened,
+* the annotation is `@AuthorizationPolicy`, whose policy the HTTP layer applies and not a security check,
 * the class carries the same interceptor binding as the method, with other values.
 
 A mutant that changes nothing for the application, such as a constraint that an earlier check already enforces, is
