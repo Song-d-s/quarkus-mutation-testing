@@ -19,6 +19,7 @@ import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
 import io.quarkiverse.mutationtesting.runtime.Mutant;
 import io.quarkiverse.mutationtesting.runtime.MutationTestingBuildTimeConfig;
 import io.quarkiverse.mutationtesting.runtime.MutationTestingBuildTimeConfig.Suppression;
+import io.quarkiverse.mutationtesting.runtime.TypeArguments;
 
 /**
  * Resolves which mutants are suppressed by {@link io.quarkiverse.mutationtesting.SuppressMutant} or by
@@ -186,18 +187,28 @@ final class MutantSuppressions {
 
     /**
      * @param candidate the name of an annotation, simple or in full, or the label of a mutant that replaces
-     *        something, with the value in parentheses for that mutant only and without it for every value
+     *        something, with the value in parentheses for that mutant only and without it for every value. The
+     *        name of an annotation is also for the ones on a type argument, and with the type arguments after
+     *        it, as in the name of the mutant, for that one only
      */
     private static boolean matchesAnnotation(String mutatedAnnotation, String candidate) {
         if (candidate == null || candidate.isBlank()) {
             return false;
         }
         String trimmed = candidate.trim();
-        if (trimmed.contains(".")) {
-            return mutatedAnnotation.equals(trimmed);
+        if (matchesName(mutatedAnnotation, trimmed)) {
+            return true;
+        }
+        String onTheElement = TypeArguments.annotationOf(mutatedAnnotation);
+        return !onTheElement.equals(mutatedAnnotation) && matchesName(onTheElement, trimmed);
+    }
+
+    private static boolean matchesName(String mutatedAnnotation, String candidate) {
+        if (candidate.contains(".")) {
+            return mutatedAnnotation.equals(candidate);
         }
         String simple = mutatedAnnotation.substring(mutatedAnnotation.lastIndexOf('.') + 1);
-        return simple.equals(trimmed) || simple.replace('$', '.').equals(trimmed)
-                || simple.startsWith(trimmed + "(");
+        return simple.equals(candidate) || simple.replace('$', '.').equals(candidate)
+                || simple.startsWith(candidate + "(");
     }
 }

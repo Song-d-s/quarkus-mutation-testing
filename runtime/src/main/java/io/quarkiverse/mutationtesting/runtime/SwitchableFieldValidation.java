@@ -131,7 +131,7 @@ final class SwitchableFieldValidation {
 
     private static <T> Set<ConstraintViolation<T>> filterViolations(Set<ConstraintViolation<T>> violations,
             FieldMutant removed, ExecutableContext executable, Object rootValue, Class<?> rootType) {
-        boolean cascade = VALID.equals(removed.annotation());
+        boolean cascade = VALID.equals(TypeArguments.annotationOf(removed.annotation()));
         Set<ConstraintViolation<T>> remaining = new LinkedHashSet<>();
         for (ConstraintViolation<T> violation : violations) {
             boolean gone = cascade
@@ -189,9 +189,8 @@ final class SwitchableFieldValidation {
                 return false;
             }
             if (field.getName().equals(removed.fieldName())
-                    && field.getDeclaringClass().getName().equals(removed.className())
-                    && path.hasNext()) {
-                return true;
+                    && field.getDeclaringClass().getName().equals(removed.className())) {
+                return TypeArguments.wayTo(path).isOf(true, TypeArguments.indexesOf(removed.annotation()));
             }
             Object nextValue = readField(field, currentValue);
             currentValue = unwrapContainerValue(nextValue, path);
@@ -202,11 +201,17 @@ final class SwitchableFieldValidation {
 
     private static boolean isViolationOfRemovedFieldConstraint(ConstraintViolation<?> violation, FieldMutant removed,
             Class<?> rootType) {
-        Path.Node last = null;
+        String annotation = TypeArguments.annotationOf(removed.annotation());
+        List<Path.Node> afterTheField = null;
         for (Path.Node node : violation.getPropertyPath()) {
-            last = node;
+            if (node.getKind() == ElementKind.PROPERTY) {
+                afterTheField = node.getName().equals(removed.fieldName()) ? new ArrayList<>() : null;
+            } else if (afterTheField != null) {
+                afterTheField.add(node);
+            }
         }
-        if (last == null || last.getKind() != ElementKind.PROPERTY || !last.getName().equals(removed.fieldName())) {
+        if (afterTheField == null || !TypeArguments.wayTo(afterTheField.iterator()).isOf(false,
+                TypeArguments.indexesOf(removed.annotation()))) {
             return false;
         }
         Object leafBean = violation.getLeafBean();
@@ -222,7 +227,7 @@ final class SwitchableFieldValidation {
         Annotation violated = violation.getConstraintDescriptor().getAnnotation();
         Annotation onField = annotationOn(field, removed.annotation());
         return onField == null
-                ? violated.annotationType().getName().equals(removed.annotation())
+                ? violated.annotationType().getName().equals(annotation)
                 : violated.equals(onField);
     }
 
@@ -260,7 +265,15 @@ final class SwitchableFieldValidation {
         return raw.isArray() ? raw.getComponentType() : raw;
     }
 
-    private static Annotation annotationOn(Field field, String annotationName) {
+    /**
+     * @param mutated the name of an annotation, with the type arguments that lead to it if it is on one
+     */
+    private static Annotation annotationOn(Field field, String mutated) {
+        List<Integer> typeArguments = TypeArguments.indexesOf(mutated);
+        String annotationName = TypeArguments.annotationOf(mutated);
+        if (!typeArguments.isEmpty()) {
+            return TypeArguments.annotationAt(field.getAnnotatedType(), typeArguments, annotationName);
+        }
         for (Annotation annotation : field.getAnnotations()) {
             if (annotation.annotationType().getName().equals(annotationName)) {
                 return annotation;
@@ -292,7 +305,7 @@ final class SwitchableFieldValidation {
             for (Field field : current.getDeclaredFields()) {
                 boolean hasValid = false;
                 boolean hasConstraint = false;
-                for (Annotation annotation : field.getAnnotations()) {
+                for (Annotation annotation : validationOf(field)) {
                     String name = annotation.annotationType().getName();
                     if (VALID.equals(name)) {
                         hasValid = true;
@@ -310,8 +323,18 @@ final class SwitchableFieldValidation {
         return List.copyOf(fields);
     }
 
+    /**
+     * The annotations of the field and the ones of the type arguments of its type, which are about the
+     * elements that its value holds.
+     */
+    private static List<Annotation> validationOf(Field field) {
+        List<Annotation> found = new ArrayList<>(List.of(field.getAnnotations()));
+        found.addAll(TypeArguments.annotationsOf(field.getAnnotatedType()));
+        return found;
+    }
+
     private static boolean hasValidatedAnnotation(Field field) {
-        for (Annotation annotation : field.getAnnotations()) {
+        for (Annotation annotation : validationOf(field)) {
             String name = annotation.annotationType().getName();
             if (VALID.equals(name) || annotation.annotationType().isAnnotationPresent(Constraint.class)) {
                 return true;

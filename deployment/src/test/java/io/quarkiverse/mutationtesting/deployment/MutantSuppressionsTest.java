@@ -97,6 +97,16 @@ class MutantSuppressionsTest {
     }
 
     @Test
+    void theNameOfAnAnnotationIsAlsoForTheOneOnATypeArgument() {
+        String service = AnnotatedService.class.getName();
+        Mutant ofTheElements = new Mutant(service, "save", "(Ljava/util/List;)V", NotBlank.class.getName() + "<0>", 0);
+
+        assertThat(MutantSuppressions.matchesTarget(ofTheElements, service + "#save:NotBlank")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(ofTheElements, service + "#save:NotBlank<0>")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(ofTheElements, service + "#save:NotBlank<1>")).isFalse();
+    }
+
+    @Test
     void theNameOfRolesAllowedSuppressesItsRemovalAndNotTheMutantThatDropsItsRoles() {
         String service = AnnotatedService.class.getName();
         Mutant anyUser = new Mutant(service, "cancel", "()V", ActiveMutant.ANY_USER_FOR_ROLES, ActiveMutant.ON_METHOD);

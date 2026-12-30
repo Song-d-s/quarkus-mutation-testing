@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -13,6 +17,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.GET;
@@ -25,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkiverse.mutationtesting.runtime.ActiveMutant;
+import io.quarkiverse.mutationtesting.runtime.MutantCoverage;
 import io.quarkiverse.mutationtesting.test.discovery.Sku;
 import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.RestAssured;
@@ -34,7 +40,8 @@ public class SwitchableValidatorTest {
     @RegisterExtension
     static final QuarkusExtensionTest unitTest = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(ValidatedResource.class, Registry.class, Item.class,
-                    Shipment.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class, Shelf.class, Sku.class,
+                    Shipment.class, Parcel.class, Catalog.class, ShelfCatalog.class, Sink.class, ShelfSink.class, Shelf.class,
+                    Sku.class,
                     Sku.Check.class))
             .overrideConfigKey("quarkus.mutation-testing.enabled", "true");
 
@@ -160,6 +167,59 @@ public class SwitchableValidatorTest {
         assertThat(validator.validate(new Shipment("", new Item("")))).hasSize(1);
     }
 
+    @Test
+    public void activeMutantRemovesTheConstraintOfTheElementsAndLeavesTheOneOfTheContainer() {
+        assertThatThrownBy(() -> registry.label(List.of("a", "", ""))).isInstanceOf(ConstraintViolationException.class);
+
+        System.setProperty(ActiveMutant.PROPERTY,
+                Registry.class.getName() + "#label:" + NotEmpty.class.getName() + "<0>@0");
+        assertThat(registry.label(List.of("a", "", ""))).isEqualTo(3);
+        assertThatThrownBy(() -> registry.label(List.of())).isInstanceOf(ConstraintViolationException.class);
+
+        switchOn(Registry.class, "label", NotEmpty.class, 0);
+        assertThat(registry.label(List.of())).isZero();
+        assertThatThrownBy(() -> registry.label(List.of(""))).isInstanceOf(ConstraintViolationException.class);
+    }
+
+    @Test
+    public void activeMutantRemovesTheCascadeToTheElementsOfANestedContainer() {
+        Map<String, List<Item>> boxes = Map.of("a", List.of(new Item("")));
+        assertThatThrownBy(() -> registry.pack(boxes)).isInstanceOf(ConstraintViolationException.class);
+
+        System.setProperty(ActiveMutant.PROPERTY, Registry.class.getName() + "#pack:" + Valid.class.getName() + "<0>@0");
+        assertThatThrownBy(() -> registry.pack(boxes)).isInstanceOf(ConstraintViolationException.class);
+
+        System.setProperty(ActiveMutant.PROPERTY, Registry.class.getName() + "#pack:" + Valid.class.getName() + "<1,0>@0");
+        assertThat(registry.pack(boxes)).isEqualTo(1);
+    }
+
+    @Test
+    public void activeMutantRemovesTheConstraintOfTheElementsOfAField() {
+        Parcel parcel = new Parcel(List.of("fragile", " "));
+        assertThat(validator.validate(parcel)).hasSize(1);
+        assertThat(validator.validate(new Parcel(List.of()))).hasSize(1);
+
+        System.setProperty(ActiveMutant.PROPERTY,
+                Parcel.class.getName() + "#labels:" + NotBlank.class.getName() + "<0>@field");
+        assertThat(validator.validate(parcel)).isEmpty();
+        assertThat(validator.validate(new Parcel(List.of()))).hasSize(1);
+    }
+
+    @Test
+    public void theFieldsOfTheElementsThatAreValidatedAreReachedByTheTest() throws IOException {
+        java.nio.file.Path coverage = Files.createTempDirectory("mutant-coverage").resolve("coverage.txt");
+        System.setProperty(MutantCoverage.FILE_PROPERTY, coverage.toString());
+        System.setProperty(MutantCoverage.CURRENT_TEST_PROPERTY, "org.acme.PackTest");
+        try {
+            registry.pack(Map.of("a", List.of(new Item("book"))));
+        } finally {
+            System.clearProperty(MutantCoverage.FILE_PROPERTY);
+            System.clearProperty(MutantCoverage.CURRENT_TEST_PROPERTY);
+        }
+
+        assertThat(Files.readAllLines(coverage)).contains("org.acme.PackTest\t" + Item.class.getName() + "#name@field");
+    }
+
     private static Set<ConstraintViolation<?>> violationsOf(ThrowingCallable call) {
         return catchThrowableOfType(ConstraintViolationException.class, call).getConstraintViolations();
     }
@@ -223,6 +283,24 @@ public class SwitchableValidatorTest {
 
         public String shelve(@Sku String unit) {
             return unit;
+        }
+
+        public int label(@NotEmpty List<@NotEmpty String> labels) {
+            return labels.size();
+        }
+
+        public int pack(Map<String, List<@Valid Item>> boxes) {
+            return boxes.size();
+        }
+    }
+
+    public static class Parcel {
+
+        @NotEmpty
+        public List<@NotBlank String> labels;
+
+        public Parcel(List<String> labels) {
+            this.labels = labels;
         }
     }
 

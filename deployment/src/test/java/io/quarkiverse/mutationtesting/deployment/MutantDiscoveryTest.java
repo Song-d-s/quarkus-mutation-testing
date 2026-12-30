@@ -122,6 +122,22 @@ class MutantDiscoveryTest {
     }
 
     @Test
+    void anAnnotationOfATypeArgumentIsAMutantNamedWithTheTypeArgumentsThatLeadToIt() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(
+                Index.of(Constraints.Elements.class, Constraints.Batch.class), MutantSelection.everything());
+
+        assertThat(found.keySet()).map(Mutant::name).containsExactlyInAnyOrder(
+                PACKAGE + "Constraints$Batch#names:jakarta.validation.constraints.NotBlank<0>@field",
+                PACKAGE + "Constraints$Elements#accept:jakarta.validation.constraints.NotEmpty@0",
+                PACKAGE + "Constraints$Elements#accept:jakarta.validation.constraints.NotBlank<0>@0",
+                PACKAGE + "Constraints$Elements#accept:jakarta.validation.constraints.NotBlank<0>@1",
+                PACKAGE + "Constraints$Elements#accept:jakarta.validation.Valid<1,0>@1",
+                PACKAGE + "Constraints$Elements#labels:jakarta.validation.constraints.NotBlank<0>@field",
+                PACKAGE + "Constraints$Elements#names:jakarta.validation.constraints.NotNull<0>");
+        assertThat(found.values()).containsOnly(Switchability.SWITCHABLE);
+    }
+
+    @Test
     void rolesAllowedHasASecondMutantThatDropsTheRolesUnlessAnyUserIsAllowedAlready() throws IOException {
         Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(RoleChecks.class),
                 MutantSelection.everything());

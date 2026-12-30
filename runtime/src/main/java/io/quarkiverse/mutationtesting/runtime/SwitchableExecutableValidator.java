@@ -1,6 +1,7 @@
 package io.quarkiverse.mutationtesting.runtime;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -25,7 +26,8 @@ import jakarta.validation.executable.ExecutableValidator;
  * <p>
  * Without a constraint, the violation of that constraint on that element is gone and the others stay.
  * Without {@code @Valid}, the violations found inside the value are gone and the violations of the
- * constraints on the element itself stay.
+ * constraints on the element itself stay. An annotation on a type argument, as in
+ * {@code List<@NotBlank String>}, is about the elements that the value holds in the same way.
  * <p>
  * A constraint or {@code @Valid} can be declared by an interface or a class above the one of the called
  * method. The mutant of that declaration acts on the call as well, and what another declaration of the same
@@ -79,7 +81,7 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
     private static boolean hasValidOnParameter(List<Method> declared, int parameterIndex) {
         for (Method declaration : declared) {
             if (parameterIndex < declaration.getParameterCount()
-                    && annotationOn(declaration, parameterIndex, VALID) != null) {
+                    && hasValid(declaration, parameterIndex)) {
                 return true;
             }
         }
@@ -88,7 +90,22 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
 
     private static boolean hasValidOnMethod(List<Method> declared) {
         for (Method declaration : declared) {
-            if (annotationOn(declaration, ActiveMutant.ON_METHOD, VALID) != null) {
+            if (hasValid(declaration, ActiveMutant.ON_METHOD)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the value is validated as a bean, or the elements that it holds are.
+     */
+    private static boolean hasValid(Method method, int parameterIndex) {
+        if (annotationOn(method, parameterIndex, VALID) != null) {
+            return true;
+        }
+        for (Annotation onATypeArgument : TypeArguments.annotationsOf(typeOf(method, parameterIndex))) {
+            if (onATypeArgument.annotationType().getName().equals(VALID)) {
                 return true;
             }
         }
@@ -190,25 +207,28 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
         if (removed == null) {
             return violations;
         }
-        boolean cascade = removed.annotation().equals(VALID);
+        String annotation = TypeArguments.annotationOf(removed.annotation());
+        List<Integer> typeArguments = TypeArguments.indexesOf(removed.annotation());
+        boolean cascade = annotation.equals(VALID);
         if (cascade && isDeclaredByAnother(removed, declared)) {
             return violations;
         }
         Annotation constraint = cascade ? null : annotationOn(removed.from(), removed.parameterIndex(), removed.annotation());
         Set<ConstraintViolation<T>> remaining = new LinkedHashSet<>();
-        boolean constraintRemoved = false;
+        Set<String> withoutTheConstraint = new HashSet<>();
         for (ConstraintViolation<T> violation : violations) {
             Place place = placeOf(violation);
             boolean gone = false;
-            if (place != null && place.parameterIndex() == removed.parameterIndex()) {
+            if (place != null && place.parameterIndex() == removed.parameterIndex()
+                    && place.inTheValue().isOf(cascade, typeArguments)) {
                 if (cascade) {
-                    gone = place.insideTheValue();
-                } else if (!place.insideTheValue() && !constraintRemoved) {
+                    gone = true;
+                } else {
                     Annotation violated = violation.getConstraintDescriptor().getAnnotation();
-                    gone = constraint == null
-                            ? violated.annotationType().getName().equals(removed.annotation())
-                            : violated.equals(constraint);
-                    constraintRemoved = gone;
+                    gone = (constraint == null
+                            ? violated.annotationType().getName().equals(annotation)
+                            : violated.equals(constraint))
+                            && withoutTheConstraint.add(valueOf(violation));
                 }
             }
             if (!gone) {
@@ -216,6 +236,15 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
             }
         }
         return remaining;
+    }
+
+    /**
+     * One value has one violation of the constraint less, so that the violation of the same constraint that
+     * another declaration of the method asks for stays. The path tells the elements of a list or of a map
+     * apart, and the ones of a set are told apart by what they are.
+     */
+    private static String valueOf(ConstraintViolation<?> violation) {
+        return violation.getPropertyPath() + "@" + System.identityHashCode(violation.getInvalidValue());
     }
 
     private static Removed removedByActiveMutant(List<Method> declared) {
@@ -242,7 +271,15 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
         return false;
     }
 
-    private static Annotation annotationOn(Method method, int parameterIndex, String annotationName) {
+    /**
+     * @param mutated the name of an annotation, with the type arguments that lead to it if it is on one
+     */
+    private static Annotation annotationOn(Method method, int parameterIndex, String mutated) {
+        List<Integer> typeArguments = TypeArguments.indexesOf(mutated);
+        String annotationName = TypeArguments.annotationOf(mutated);
+        if (!typeArguments.isEmpty()) {
+            return TypeArguments.annotationAt(typeOf(method, parameterIndex), typeArguments, annotationName);
+        }
         Annotation[] onElement = parameterIndex == ActiveMutant.ON_METHOD ? method.getAnnotations()
                 : method.getParameterAnnotations()[parameterIndex];
         for (Annotation annotation : onElement) {
@@ -251,6 +288,11 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
             }
         }
         return null;
+    }
+
+    private static AnnotatedType typeOf(Method method, int parameterIndex) {
+        return parameterIndex == ActiveMutant.ON_METHOD ? method.getAnnotatedReturnType()
+                : method.getAnnotatedParameterTypes()[parameterIndex];
     }
 
     private static Place placeOf(ConstraintViolation<?> violation) {
@@ -271,14 +313,7 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
         } else {
             return null;
         }
-        boolean insideTheValue = false;
-        while (path.hasNext()) {
-            ElementKind kind = path.next().getKind();
-            if (kind == ElementKind.PROPERTY || kind == ElementKind.BEAN) {
-                insideTheValue = true;
-            }
-        }
-        return new Place(parameterIndex, insideTheValue);
+        return new Place(parameterIndex, TypeArguments.wayTo(path));
     }
 
     /**
@@ -292,6 +327,6 @@ final class SwitchableExecutableValidator implements ExecutableValidator {
     /**
      * Where a violation was found: on a parameter or on the return value, or inside the value that is there.
      */
-    private record Place(int parameterIndex, boolean insideTheValue) {
+    private record Place(int parameterIndex, TypeArguments.Way inTheValue) {
     }
 }
