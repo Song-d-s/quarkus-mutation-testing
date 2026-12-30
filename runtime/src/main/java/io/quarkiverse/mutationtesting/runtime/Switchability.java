@@ -28,10 +28,11 @@ public enum Switchability {
     MADE_OF_OTHER_CONSTRAINTS("the constraint is made of other constraints, and a violation names one of those"),
 
     /**
-     * The class is a WebSockets Next endpoint. Its security annotation does not secure its methods: it is checked
-     * once, when the connection is opened, and that check is not one of the checks that are switched.
+     * The class is a WebSockets Next endpoint with an id of its own. Its security annotation is checked once, when
+     * the connection is opened, by a check that WebSockets Next keeps by that id and not by the name of the class.
      */
-    CHECKED_ON_THE_UPGRADE("WebSockets Next checks it when the connection is opened, which is not switched");
+    CHECKED_ON_THE_UPGRADE("WebSockets Next checks it when the connection is opened, by the id that the endpoint"
+            + " gives itself");
 
     private final String reason;
 

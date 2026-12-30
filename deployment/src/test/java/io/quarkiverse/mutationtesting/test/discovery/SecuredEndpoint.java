@@ -15,4 +15,17 @@ public class SecuredEndpoint {
     String echo(String message) {
         return message;
     }
+
+    /**
+     * WebSockets Next keeps the check of this one by the id and not by the name of the class.
+     */
+    @WebSocket(path = "/secured-with-an-id", endpointId = "tickets")
+    @Authenticated
+    public static class WithAnId {
+
+        @OnTextMessage
+        String echo(String message) {
+            return message;
+        }
+    }
 }
