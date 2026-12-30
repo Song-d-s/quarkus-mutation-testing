@@ -99,6 +99,25 @@ final class OneJvmPerRun {
         }
     }
 
+    /**
+     * What the summary says when this JVM ran fewer test classes than the build repeats for the mutants. JVMs
+     * that run one after the other are not noticed, so this is the only sign of them. It is not a failure,
+     * because a run of one test class looks the same.
+     *
+     * @param testClasses how many test classes the build repeats, or {@code 0} when that is not known
+     */
+    static Optional<String> partOfTheTestClasses(String report, int testClasses) {
+        Set<String> joined = new TreeSet<>(classesIn(PLAN_CLASSES_PREFIX + report));
+        joined.addAll(classesIn(FINISHED_CLASSES_PREFIX + report));
+        if (joined.isEmpty() || joined.size() >= testClasses) {
+            return Optional.empty();
+        }
+        return Optional.of("Only " + joined.size() + " of the " + testClasses + " test classes that are repeated for"
+                + " the mutants ran in this JVM, and the report is about them alone. A build that starts a JVM for"
+                + " every test class, as with reuseForks=false in Maven Surefire or forkEvery in Gradle, leaves the"
+                + " report of the last one.");
+    }
+
     static void planFinished() {
         for (String property : System.getProperties().stringPropertyNames()) {
             if (!property.startsWith(PLAN_CLASSES_PREFIX)) {

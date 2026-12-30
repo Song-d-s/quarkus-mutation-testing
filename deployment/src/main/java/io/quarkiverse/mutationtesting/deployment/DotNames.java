@@ -102,6 +102,9 @@ final class DotNames {
      */
     static final DotName QUARKUS_TEST = DotName.createSimple("io.quarkus.test.junit.QuarkusTest");
 
+    static final DotName QUARKUS_INTEGRATION_TEST = DotName
+            .createSimple("io.quarkus.test.junit.QuarkusIntegrationTest");
+
     private DotNames() {
     }
 }

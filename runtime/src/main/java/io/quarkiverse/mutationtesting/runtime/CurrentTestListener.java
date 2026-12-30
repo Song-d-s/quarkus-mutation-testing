@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -66,6 +67,13 @@ public class CurrentTestListener implements TestExecutionListener {
 
     @Override
     public void testPlanExecutionFinished(TestPlan testPlan) {
+        String testClasses = System.clearProperty(MutantInvocations.TEST_CLASSES_PROPERTY);
+        String running = System.getProperty(MutantInvocations.REPORT_PROPERTY);
+        Optional<String> partOfTheTestClasses = running == null || testClasses == null
+                || System.getProperty(MutantInvocations.ONLY_MUTANT_PROPERTY) != null
+                || System.getProperty(MutantInvocations.ONLY_CLASSES_PROPERTY) != null
+                        ? Optional.empty()
+                        : OneJvmPerRun.partOfTheTestClasses(running, Integer.parseInt(testClasses));
         OneJvmPerRun.planFinished();
         System.clearProperty(MutantInvocations.RUN_STARTED_PROPERTY);
         String thresholdFailure = System.clearProperty(MutantInvocations.THRESHOLD_FAILURE_PROPERTY);
@@ -89,6 +97,7 @@ public class CurrentTestListener implements TestExecutionListener {
                         Files.exists(nonRepeatableTests) ? Files.readAllLines(nonRepeatableTests) : List.of())) {
                     System.out.println(line);
                 }
+                partOfTheTestClasses.ifPresent(System.out::println);
             }
             if (formats.contains("xml")) {
                 Path sources = Path.of(report).resolveSibling(PitXmlReport.SOURCES_FILE);

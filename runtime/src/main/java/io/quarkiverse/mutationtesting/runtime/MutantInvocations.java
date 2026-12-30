@@ -110,6 +110,12 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
      */
     static final String THRESHOLD_FAILURE_PROPERTY = "io.quarkiverse.mutationtesting.threshold-failure";
 
+    /**
+     * How many test classes of the build are repeated for the mutants, for the summary to say that only a
+     * part of them ran.
+     */
+    static final String TEST_CLASSES_PROPERTY = "io.quarkiverse.mutationtesting.test-classes";
+
     static final String MARK_LIKELY_EQUIVALENT_PROPERTY = "io.quarkiverse.mutationtesting.mark-likely-equivalent";
 
     public static final String REPORT_FORMATS_PROPERTY = "io.quarkiverse.mutationtesting.report-formats";
@@ -237,6 +243,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         }
         System.setProperty(MARK_LIKELY_EQUIVALENT_PROPERTY, Boolean.toString(run.markLikelyEquivalent()));
         System.setProperty(REPORT_FORMATS_PROPERTY, run.reportFormats());
+        System.setProperty(TEST_CLASSES_PROPERTY, Integer.toString(run.testClasses()));
         if (run.markLikelyEquivalent()) {
             Path activityFile = txActivityNextTo(reportPath);
             if (!reportPath.toString().equals(System.getProperty(REPORT_PROPERTY))) {
