@@ -43,6 +43,12 @@ public final class MutationReport {
         KILLED,
 
         /**
+         * A test that reaches the method took so much longer with this mutant than without it that it was
+         * stopped.
+         */
+        TIMED_OUT,
+
+        /**
          * Every test that reaches the method passed with the mutant.
          */
         SURVIVED,
@@ -80,7 +86,8 @@ public final class MutationReport {
     }
 
     /**
-     * @param detail the test that killed the mutant, the tests that could not decide it, the test classes
+     * @param detail the test that killed the mutant or was stopped with it, the tests that could not decide it, the test
+     *        classes
      *        that reach a mutant that survived or was not run, each separated by a semicolon and a space, or
      *        why it was not switched
      */
@@ -108,6 +115,13 @@ public final class MutationReport {
             return new Entry(mutant, Status.UNDECIDED, String.join(SEPARATOR, cannotDecide));
         }
         return new Entry(mutant, Status.SURVIVED, testClassesOf(reachedBy));
+    }
+
+    /**
+     * What a test class says about a mutant with which one of its tests did not end in time.
+     */
+    public static Entry timedOut(Mutant mutant, String test) {
+        return new Entry(mutant, Status.TIMED_OUT, test);
     }
 
     /**
@@ -170,7 +184,8 @@ public final class MutationReport {
 
     /**
      * Adds what one test class found out about a mutant of the report. A mutant that one class kills is
-     * killed, whatever the others say, and a mutant that survived one class is not known to survive while
+     * killed, whatever the others say, a mutant that timed out is only killed by another class, and a mutant that survived one
+     * class is not known to survive while
      * another class that reaches it did not try it.
      */
     public void add(Entry entry) {
@@ -180,7 +195,8 @@ public final class MutationReport {
         }
         if (weight(entry.status()) > weight(known.status())) {
             entries.put(entry.mutant(), entry);
-        } else if (entry.status() == known.status() && entry.status() != Status.KILLED) {
+        } else if (entry.status() == known.status() && entry.status() != Status.KILLED
+                && entry.status() != Status.TIMED_OUT) {
             Set<String> details = new LinkedHashSet<>(split(known.detail()));
             details.addAll(split(entry.detail()));
             entries.put(entry.mutant(), new Entry(entry.mutant(), entry.status(), String.join(SEPARATOR, details)));
@@ -193,7 +209,8 @@ public final class MutationReport {
 
     private static int weight(Status status) {
         return switch (status) {
-            case KILLED -> 4;
+            case KILLED -> 5;
+            case TIMED_OUT -> 4;
             case UNDECIDED -> 3;
             case NOT_RUN -> 2;
             case SURVIVED -> 1;
@@ -293,6 +310,7 @@ public final class MutationReport {
      */
     public static List<String> summary(List<Entry> entries, List<String> nonRepeatableTests) {
         int[] count = new int[Status.values().length];
+        List<String> timedOut = new ArrayList<>();
         List<String> survived = new ArrayList<>();
         List<String> withoutCoverage = new ArrayList<>();
         List<String> undecided = new ArrayList<>();
@@ -339,6 +357,10 @@ public final class MutationReport {
                 tests.add(simpleName(test));
             }
             switch (entry.status()) {
+                case TIMED_OUT -> timedOut.add((onConfig || onMethodBody
+                        ? "Timed out for " + place + ": "
+                        : "Timed out for " + place + whichIs + annotation + ": ")
+                        + String.join(", ", tests) + " did not end in time.");
                 case SURVIVED -> survived.add(onConfig
                         ? "No test notices when " + place + " is removed."
                                 + (tests.isEmpty() ? "" : " Reached by: " + String.join(", ", tests))
@@ -376,8 +398,10 @@ public final class MutationReport {
         List<String> lines = new ArrayList<>();
         int suppressedCount = count[Status.SUPPRESSED.ordinal()];
         int likelyEquivalentCount = count[Status.LIKELY_EQUIVALENT.ordinal()];
+        int timedOutCount = count[Status.TIMED_OUT.ordinal()];
         lines.add("Mutation testing: " + entries.size() + " mutants, "
                 + count[Status.KILLED.ordinal()] + " killed, "
+                + (timedOutCount > 0 ? timedOutCount + " timed out, " : "")
                 + count[Status.SURVIVED.ordinal()] + " survived, "
                 + count[Status.UNDECIDED.ordinal()] + " undecided, "
                 + count[Status.NO_COVERAGE.ordinal()] + " without coverage, "
@@ -385,6 +409,7 @@ public final class MutationReport {
                 + count[Status.NOT_SWITCHED.ordinal()] + " not switched"
                 + (suppressedCount > 0 ? ", " + suppressedCount + " suppressed" : "")
                 + (likelyEquivalentCount > 0 ? ", " + likelyEquivalentCount + " likely equivalent" : ""));
+        lines.addAll(timedOut);
         lines.addAll(survived);
         lines.addAll(withoutCoverage);
         lines.addAll(undecided);

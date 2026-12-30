@@ -27,6 +27,14 @@ class ThresholdsTest {
     }
 
     @Test
+    void aMutantThatTimedOutCountsAsKilled() {
+        List<Entry> entries = entries(Status.TIMED_OUT, Status.SURVIVED);
+
+        assertThat(new Thresholds(50, false).failure(entries)).isEmpty();
+        assertThat(new Thresholds(51, false).failure(entries)).isPresent();
+    }
+
+    @Test
     void aRunThatDecidedNoMutantIsNotBelowAnyShare() {
         List<Entry> entries = entries(Status.UNDECIDED, Status.NO_COVERAGE, Status.NOT_RUN, Status.NOT_SWITCHED,
                 Status.SUPPRESSED);

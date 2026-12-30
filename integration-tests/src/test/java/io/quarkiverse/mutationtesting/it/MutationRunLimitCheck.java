@@ -26,7 +26,7 @@ class MutationRunLimitCheck {
 
     static final String REPORT_PROPERTY = "mutation.limited-report";
 
-    private static final Set<Status> TRIED = Set.of(Status.KILLED, Status.SURVIVED, Status.UNDECIDED);
+    private static final Set<Status> TRIED = Set.of(Status.KILLED, Status.TIMED_OUT, Status.SURVIVED, Status.UNDECIDED);
 
     @Test
     void oneMutantIsTriedByAllTheTestClassesTogetherAndTheOthersThatAreReachedAreNotRun() throws IOException {

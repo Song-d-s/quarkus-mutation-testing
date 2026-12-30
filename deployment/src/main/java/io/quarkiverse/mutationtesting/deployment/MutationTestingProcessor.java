@@ -48,6 +48,7 @@ import io.quarkiverse.mutationtesting.runtime.SwitchableTransactionOuterIntercep
 import io.quarkiverse.mutationtesting.runtime.SwitchableTransactional;
 import io.quarkiverse.mutationtesting.runtime.SwitchableUpgradeChecks;
 import io.quarkiverse.mutationtesting.runtime.SwitchableValidator;
+import io.quarkiverse.mutationtesting.runtime.TestTimeout;
 import io.quarkiverse.mutationtesting.runtime.Thresholds;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
@@ -406,6 +407,12 @@ class MutationTestingProcessor {
         }
         RunLimit limit = new RunLimit(maxMutants,
                 config.timeBudget().map(Duration::toMillis).orElse((long) RunLimit.NONE));
+        if (config.timeoutFactor() < 0 || config.timeoutConstant().isNegative()) {
+            throw new ConfigurationException("quarkus.mutation-testing.timeout-factor and"
+                    + " quarkus.mutation-testing.timeout-constant must not be negative, but were: "
+                    + config.timeoutFactor() + " and " + config.timeoutConstant());
+        }
+        TestTimeout timeout = new TestTimeout(config.timeoutFactor(), config.timeoutConstant().toMillis());
         int failUnder = config.failUnder().orElse(Thresholds.NONE);
         if (config.failUnder().isPresent() && (failUnder < 0 || failUnder > 100)) {
             throw new ConfigurationException("quarkus.mutation-testing.fail-under must be from 0 to 100, but was: "
@@ -441,8 +448,8 @@ class MutationTestingProcessor {
             }
             transformers.produce(new BytecodeTransformerBuildItem.Builder()
                     .setClassToTransform(testClass)
-                    .setInputTransformer((className, original) -> withMutationRun(original, report, limit, thresholds,
-                            pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills,
+                    .setInputTransformer((className, original) -> withMutationRun(original, report, limit, timeout,
+                            thresholds, pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills,
                             repeatEveryTest))
                     .build());
         }
@@ -463,8 +470,8 @@ class MutationTestingProcessor {
         });
     }
 
-    private static byte[] withMutationRun(byte[] original, String report, RunLimit limit, Thresholds thresholds,
-            String pitXml, boolean markLikelyEquivalent, String reportFormats, String nonRepeatableTests,
+    private static byte[] withMutationRun(byte[] original, String report, RunLimit limit, TestTimeout timeout,
+            Thresholds thresholds, String pitXml, boolean markLikelyEquivalent, String reportFormats, String nonRepeatableTests,
             boolean confirmKills, boolean repeatEveryTest) {
         ClassFile classFile = ClassFile.of();
         ClassModel model = classFile.parse(original);
@@ -473,6 +480,8 @@ class MutationTestingProcessor {
         annotations.add(Annotation.of(MUTATION_RUN, AnnotationElement.ofString("report", report),
                 AnnotationElement.ofInt("maxMutants", limit.maxMutants()),
                 AnnotationElement.ofLong("timeBudgetMillis", limit.timeBudgetMillis()),
+                AnnotationElement.ofDouble("timeoutFactor", timeout.factor()),
+                AnnotationElement.ofLong("timeoutConstantMillis", timeout.constantMillis()),
                 AnnotationElement.ofInt("failUnder", thresholds.failUnder()),
                 AnnotationElement.ofBoolean("failOnUncovered", thresholds.failOnUncovered()),
                 AnnotationElement.ofString("pitXml", pitXml),

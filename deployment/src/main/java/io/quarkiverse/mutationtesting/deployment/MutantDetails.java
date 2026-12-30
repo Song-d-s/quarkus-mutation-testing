@@ -149,7 +149,7 @@ public record MutantDetails(
         if (detail == null || detail.isBlank() || result == null) {
             return testClasses;
         }
-        if (!Set.of("SURVIVED", "NOT_RUN", "KILLED", "UNDECIDED").contains(result)) {
+        if (!Set.of("SURVIVED", "NOT_RUN", "KILLED", "TIMED_OUT", "UNDECIDED").contains(result)) {
             return testClasses;
         }
         for (String part : detail.split("; ")) {

@@ -97,6 +97,27 @@ class MutationReportTest {
     }
 
     @Test
+    void aMutantThatTimedOutIsOnlyKilledByAnotherTestClassAndIsNamedInTheSummary() {
+        MutationReport report = MutationReport.of(Map.of(CANCEL, Switchability.SWITCHABLE));
+
+        report.add(new Entry(CANCEL, Status.SURVIVED, "com.acme.OrderFlowTest"));
+        report.add(MutationReport.timedOut(CANCEL, ROLLS_BACK));
+        report.add(new Entry(CANCEL, Status.UNDECIDED, "com.acme.OrderFlowTest#flaky()"));
+
+        assertThat(report.entries()).containsExactly(new Entry(CANCEL, Status.TIMED_OUT, ROLLS_BACK));
+        assertThat(MutationReport.summary(report.entries(), List.of())).containsExactly(
+                "Mutation testing: 1 mutants, 0 killed, 1 timed out, 0 survived, 0 undecided, 0 without coverage,"
+                        + " 0 not run, 0 not switched",
+                "Timed out for OrderService#cancel, which is @Transactional: OrderTest#cancelRollsBack() did not end"
+                        + " in time.");
+
+        report.add(new Entry(CANCEL, Status.KILLED, "com.acme.OrderResourceTest#cancel()"));
+
+        assertThat(report.entries())
+                .containsExactly(new Entry(CANCEL, Status.KILLED, "com.acme.OrderResourceTest#cancel()"));
+    }
+
+    @Test
     void anUndecidedMutantIsNotReportedAsSurvivedBecauseAnotherClassSawNothing() {
         MutationReport report = MutationReport.of(Map.of(CANCEL, Switchability.SWITCHABLE));
 

@@ -77,8 +77,8 @@ class MutationTestingDevUIProcessor {
         action.actionBuilder()
                 .methodName("getMutants")
                 .description("Lists the annotation mutants of the application, each with the result of the last run of"
-                        + " the tests with quarkus.mutation-testing.enabled=true: KILLED, SURVIVED, UNDECIDED, NOT_RUN,"
-                        + " NO_COVERAGE, NOT_SWITCHED, SUPPRESSED, or no result when no run tried it.")
+                        + " the tests with quarkus.mutation-testing.enabled=true: KILLED, TIMED_OUT, SURVIVED, UNDECIDED,"
+                        + " NOT_RUN, NO_COVERAGE, NOT_SWITCHED, SUPPRESSED, or no result when no run tried it.")
                 .function(ignored -> LastRun.read(mutants, suppressed, report))
                 .enableMcpFunctionByDefault()
                 .build();

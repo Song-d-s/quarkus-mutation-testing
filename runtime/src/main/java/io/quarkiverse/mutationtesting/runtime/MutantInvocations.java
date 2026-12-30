@@ -58,6 +58,11 @@ import io.quarkiverse.mutationtesting.runtime.MutationReport.Status;
  * the report as the test that killed the mutant. The last repetition tells which tests fail when they run
  * again in the same application, whatever the mutant, so that they do not count as kills.
  * <p>
+ * A test that takes much longer with a mutant than it took in the first repetition is stopped: the mutant is
+ * switched off, for the code that goes on because of it, and the thread of the test is interrupted. When
+ * the test still goes on, the report is written with what is known, because whatever ends the build then
+ * ends it without asking.
+ * <p>
  * The report file and system properties carry what the test classes found, and when the first of them
  * started, from one class to the next, because test classes that use different test profiles do not share a
  * class loader.
@@ -252,7 +257,9 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                             reportPath));
         }
         Repetitions repetitions = new Repetitions(testClass, reportPath,
-                new RunLimit(run.maxMutants(), run.timeBudgetMillis()), run.confirmKills(), run.repeatEveryTest());
+                new RunLimit(run.maxMutants(), run.timeBudgetMillis()),
+                new TestTimeout(run.timeoutFactor(), run.timeoutConstantMillis()), run.confirmKills(),
+                run.repeatEveryTest());
         return StreamSupport.stream(Spliterators.spliteratorUnknownSize(repetitions, Spliterator.ORDERED), false);
     }
 
@@ -262,6 +269,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         private final Path reportFile;
         private final Path coverageFile;
         private final RunLimit limit;
+        private final TestTimeout timeout;
         private final boolean confirmKills;
         private final boolean repeatEveryTest;
         private final long runStarted;
@@ -273,19 +281,23 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         private final Set<String> intermittentFailures = ConcurrentHashMap.newKeySet();
         private final Map<Mutant, Set<String>> failedWithMutant = new LinkedHashMap<>();
         private final Map<Mutant, Set<String>> confirmationFailures = new LinkedHashMap<>();
+        private final Map<Mutant, Set<String>> timedOutWithMutant = new HashMap<>();
+        private final Map<String, Long> millisWithoutMutant = new ConcurrentHashMap<>();
         private final Map<String, Set<String>> testsReaching = new HashMap<>();
         private final List<Mutant> notRun = new ArrayList<>();
         private final Deque<Mutant> toConfirm = new ArrayDeque<>();
         private final Set<Mutant> confirmed = new HashSet<>();
         private Deque<Mutant> reached;
+        private List<Entry> beforeTheStuckTest;
         private boolean started;
         private boolean finished;
 
-        Repetitions(Class<?> testClass, Path reportFile, RunLimit limit, boolean confirmKills,
-                boolean repeatEveryTest) {
+        Repetitions(Class<?> testClass, Path reportFile, RunLimit limit, TestTimeout timeout,
+                boolean confirmKills, boolean repeatEveryTest) {
             this.testClass = testClass;
             this.reportFile = reportFile;
             this.limit = limit;
+            this.timeout = timeout;
             this.confirmKills = confirmKills;
             this.repeatEveryTest = repeatEveryTest;
             this.runStarted = runStarted();
@@ -321,6 +333,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
             Mutant mutant = reached.poll();
             if (mutant != null) {
                 failedWithMutant.put(mutant, ConcurrentHashMap.newKeySet());
+                timedOutWithMutant.put(mutant, ConcurrentHashMap.newKeySet());
                 return repetition(mutant.name(), new Repetition(mutant, false, false));
             }
             finished = true;
@@ -370,10 +383,11 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
             Set<Mutant> killed = new HashSet<>();
             Set<Mutant> tried = new HashSet<>();
             for (Entry entry : foundByTheTestClassesBefore()) {
-                if (entry.status() == Status.KILLED) {
+                if (entry.status() == Status.KILLED || entry.status() == Status.TIMED_OUT) {
                     killed.add(entry.mutant());
                 }
-                if (entry.status() == Status.KILLED || entry.status() == Status.SURVIVED
+                if (entry.status() == Status.KILLED || entry.status() == Status.TIMED_OUT
+                        || entry.status() == Status.SURVIVED
                         || entry.status() == Status.UNDECIDED) {
                     tried.add(entry.mutant());
                 }
@@ -414,6 +428,15 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
         }
 
         private void report() {
+            report(false);
+        }
+
+        /**
+         * @param aTestIsStuck whether the class is not over, so that the mutants that it has not tried yet are
+         *        not run. If the test ends after all, the class goes on, and its report starts again from what
+         *        the test classes before it found.
+         */
+        private void report(boolean aTestIsStuck) {
             Set<String> failedWithoutMutant = new TreeSet<>(failedBeforeTheMutants);
             failedWithoutMutant.addAll(failedAfterTheMutants);
             failedWithoutMutant.addAll(intermittentFailures);
@@ -424,7 +447,9 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
             synchronized (MutantInvocations.class) {
                 boolean firstClassOfTheRun = !reportFile.toString().equals(System.getProperty(REPORT_PROPERTY));
                 MutationReport report;
-                if (!firstClassOfTheRun && Files.exists(reportFile)) {
+                if (beforeTheStuckTest != null) {
+                    report = MutationReport.of(beforeTheStuckTest);
+                } else if (!firstClassOfTheRun && Files.exists(reportFile)) {
                     report = MutationReport.of(read(reportFile));
                 } else if (isSubsetRun()) {
                     report = reportForSelectedMutants(mutants, Files.exists(reportFile) ? read(reportFile) : List.of());
@@ -433,14 +458,28 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                 }
                 for (Map.Entry<Mutant, Set<String>> failed : failedWithMutant.entrySet()) {
                     Mutant mutant = failed.getKey();
-                    report.add(MutationReport.verdict(mutant, testsReaching.getOrDefault(mutant.method(), Set.of()),
-                            failed.getValue(), failedWithoutMutant));
+                    Entry verdict = MutationReport.verdict(mutant,
+                            testsReaching.getOrDefault(mutant.method(), Set.of()), failed.getValue(),
+                            failedWithoutMutant);
+                    Set<String> timedOut = timedOutWithMutant.get(mutant);
+                    report.add(verdict.status() == Status.KILLED || timedOut.isEmpty() ? verdict
+                            : MutationReport.timedOut(mutant, new TreeSet<>(timedOut).first()));
                 }
-                for (Mutant mutant : notRun) {
+                if (aTestIsStuck) {
+                    beforeTheStuckTest = report.entries();
+                }
+                List<Mutant> notTried = new ArrayList<>(notRun);
+                if (aTestIsStuck) {
+                    notTried.addAll(reached);
+                }
+                for (Mutant mutant : notTried) {
                     report.add(MutationReport.notRun(mutant, testsReaching.getOrDefault(mutant.method(), Set.of())));
                 }
                 try {
                     MutationReport.write(reportFile, report.entries());
+                    if (aTestIsStuck) {
+                        return;
+                    }
                     if (firstClassOfTheRun) {
                         Files.deleteIfExists(nonRepeatableFile);
                     }
@@ -508,6 +547,8 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
             private final Mutant mutant;
             private final boolean last;
             private final boolean confirming;
+            private final Map<String, Long> started = new ConcurrentHashMap<>();
+            private final Map<String, Watch> watches = new ConcurrentHashMap<>();
 
             Repetition(Mutant mutant, boolean last, boolean confirming) {
                 this.mutant = mutant;
@@ -529,7 +570,7 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                 System.clearProperty(ActiveMutant.PROPERTY);
                 if (last) {
                     report();
-                } else if (confirming) {
+                } else if (confirming && timedOutWithMutant.get(mutant).isEmpty()) {
                     Set<String> first = failedWithMutant.get(mutant);
                     Set<String> second = confirmationFailures.get(mutant);
                     for (String test : first) {
@@ -540,7 +581,8 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                     first.retainAll(second);
                 } else if (mutant == null) {
                     chooseTheMutantsThatTheTestsReached();
-                } else if (confirmKills && !failedWithMutant.get(mutant).isEmpty() && !confirmed.contains(mutant)) {
+                } else if (!confirming && confirmKills && !failedWithMutant.get(mutant).isEmpty()
+                        && !confirmed.contains(mutant)) {
                     confirmationFailures.put(mutant, ConcurrentHashMap.newKeySet());
                     toConfirm.add(mutant);
                 }
@@ -550,10 +592,15 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
              * With a mutant, a test that did not reach its method cannot notice it, and once a test failed the
              * mutant is killed. The last repetition is only there for the tests that ran with a mutant. The
              * first repetition, a class that sets the order of its tests, and a mutant that was reached outside
-             * a test all run every test.
+             * a test all run every test. No test runs after one that was stopped, because the mutant is off
+             * from then on.
              */
             @Override
             public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+                if (mutant != null && context.getTestMethod().isPresent()
+                        && !timedOutWithMutant.get(mutant).isEmpty()) {
+                    return ConditionEvaluationResult.disabled("The mutant already timed out");
+                }
                 if (repeatEveryTest || mutant == null && !last || context.getTestMethod().isEmpty()
                         || setsTheOrderOfItsTests(context)) {
                     return RUNS;
@@ -594,12 +641,102 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
 
             @Override
             public void beforeEach(ExtensionContext context) {
-                System.setProperty(MutantCoverage.CURRENT_TEST_NAME_PROPERTY, TestName.of(context.getUniqueId()));
+                String test = TestName.of(context.getUniqueId());
+                System.setProperty(MutantCoverage.CURRENT_TEST_NAME_PROPERTY, test);
+                if (mutant != null && timeout.isSet()) {
+                    watches.put(test, new Watch(test, timeout.limitMillis(millisWithoutMutant(test))));
+                } else if (mutant == null && !last) {
+                    started.put(test, System.nanoTime());
+                }
             }
 
             @Override
             public void afterEach(ExtensionContext context) {
                 System.clearProperty(MutantCoverage.CURRENT_TEST_NAME_PROPERTY);
+                String test = TestName.of(context.getUniqueId());
+                Long startedAt = started.remove(test);
+                if (startedAt != null) {
+                    millisWithoutMutant.put(test, (System.nanoTime() - startedAt) / 1_000_000);
+                }
+                Watch watch = watches.remove(test);
+                if (watch != null) {
+                    watch.stop();
+                }
+            }
+
+            /**
+             * A test that the first repetition did not have, as an invocation that is numbered in another
+             * way, may take as long as the slowest test of the class.
+             */
+            private long millisWithoutMutant(String test) {
+                Long millis = millisWithoutMutant.get(test);
+                if (millis != null) {
+                    return millis;
+                }
+                long slowest = 0;
+                for (long known : millisWithoutMutant.values()) {
+                    slowest = Math.max(slowest, known);
+                }
+                return slowest;
+            }
+
+            /**
+             * Waits for a test with the mutant, and once more for as long as the constant of the limit when the
+             * test was stopped. The lock keeps the interrupt from reaching the thread when the test is already
+             * over.
+             */
+            private final class Watch implements Runnable {
+
+                private final String test;
+                private final long limitMillis;
+                private final Thread testThread = Thread.currentThread();
+                private final Thread watcher;
+                private boolean over;
+
+                Watch(String test, long limitMillis) {
+                    this.test = test;
+                    this.limitMillis = limitMillis;
+                    this.watcher = Thread.ofVirtual().name("mutation-testing-timeout").start(this);
+                }
+
+                @Override
+                public void run() {
+                    try {
+                        Thread.sleep(limitMillis);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    synchronized (this) {
+                        if (over) {
+                            return;
+                        }
+                        timedOutWithMutant.get(mutant).add(test);
+                        System.clearProperty(ActiveMutant.PROPERTY);
+                        testThread.interrupt();
+                    }
+                    try {
+                        Thread.sleep(timeout.constantMillis());
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    synchronized (this) {
+                        if (!over) {
+                            report(true);
+                            System.out.println("Mutation testing: " + test + " does not end with " + mutant.name()
+                                    + ", so the report was written with the mutants that were not tried as not run.");
+                        }
+                    }
+                }
+
+                void stop() {
+                    synchronized (this) {
+                        over = true;
+                    }
+                    watcher.interrupt();
+                    if (timedOutWithMutant.get(mutant).contains(test)) {
+                        Thread.interrupted();
+                    }
+                }
             }
 
             @Override
@@ -654,6 +791,9 @@ public class MutantInvocations implements ClassTemplateInvocationContextProvider
                 }
                 String test = TestName.of(context.getUniqueId());
                 if (mutant != null) {
+                    if (!timedOutWithMutant.get(mutant).isEmpty()) {
+                        return;
+                    }
                     (confirming ? confirmationFailures : failedWithMutant).get(mutant).add(test);
                     return;
                 }
