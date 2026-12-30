@@ -107,6 +107,9 @@ public final class PitXmlReport {
             return "ReplaceMethodBody";
         }
         String annotation = mutant.annotation();
+        if (ActiveMutant.ANY_USER_FOR_ROLES.equals(annotation)) {
+            return "ReplaceRolesAllowedWithAuthenticated";
+        }
         if (annotation.startsWith("jakarta.transaction.")) {
             return "RemoveTransactionAnnotation";
         }
@@ -130,6 +133,10 @@ public final class PitXmlReport {
                     ? annotation.substring("method-body(".length(), annotation.length() - 1)
                     : annotation;
             return "void".equals(value) ? "removed body of void method" : "replaced body of method with " + value;
+        }
+        if (ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation())) {
+            return "replaced @RolesAllowed with @Authenticated on the "
+                    + (mutant.parameterIndex() == ActiveMutant.ON_CLASS ? "class" : "method");
         }
         String annotation = mutant.annotation().substring(mutant.annotation().lastIndexOf('.') + 1).replace('$', '.');
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {

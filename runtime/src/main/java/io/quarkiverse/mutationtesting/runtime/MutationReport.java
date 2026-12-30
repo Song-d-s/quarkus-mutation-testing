@@ -302,7 +302,9 @@ public final class MutationReport {
         for (Entry entry : entries) {
             count[entry.status().ordinal()]++;
             Mutant mutant = entry.mutant();
-            String annotation = "@" + simpleName(mutant.annotation());
+            boolean dropsTheRoles = ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation());
+            String annotation = dropsTheRoles ? AUTHENTICATED_FOR_ROLES : "@" + simpleName(mutant.annotation());
+            String whichIs = dropsTheRoles ? ", with " : ", which is ";
             int parameterIndex = mutant.parameterIndex();
             boolean onConfig = parameterIndex == ActiveMutant.ON_CONFIG;
             boolean onMethodBody = parameterIndex == ActiveMutant.ON_METHOD_BODY;
@@ -321,13 +323,13 @@ public final class MutationReport {
                 noCoverageSubject = place;
             } else if (parameterIndex == ActiveMutant.ON_CLASS) {
                 place = method;
-                noCoverageSubject = method + ", which is ";
+                noCoverageSubject = method + whichIs;
             } else if (parameterIndex == ActiveMutant.ON_FIELD) {
                 place = "field " + method;
                 noCoverageSubject = place + ", which is ";
             } else if (parameterIndex == ActiveMutant.ON_METHOD) {
                 place = method;
-                noCoverageSubject = method + ", which is ";
+                noCoverageSubject = method + whichIs;
             } else {
                 place = "parameter " + parameterIndex + " of " + method;
                 noCoverageSubject = method + ", whose parameter " + parameterIndex + " is ";
@@ -344,27 +346,28 @@ public final class MutationReport {
                                 ? "No test notices when " + method + " body is replaced with "
                                         + methodBodyValue(mutant.annotation()) + "."
                                         + (tests.isEmpty() ? "" : " Reached by: " + String.join(", ", tests))
-                                : "No test notices when " + place + " is no longer " + annotation + "."
+                                : "No test notices when " + place + (dropsTheRoles ? " is " : " is no longer ")
+                                        + annotation + "."
                                         + (tests.isEmpty() ? "" : " Reached by: " + String.join(", ", tests)));
                 case NO_COVERAGE -> withoutCoverage.add(onConfig || onMethodBody
                         ? "No test reaches " + place + "."
                         : "No test reaches " + noCoverageSubject + annotation + ".");
                 case UNDECIDED -> undecided.add((onConfig || onMethodBody
                         ? "Not decided for " + place + ": "
-                        : "Not decided for " + place + ", which is " + annotation + ": ")
+                        : "Not decided for " + place + whichIs + annotation + ": ")
                         + String.join(", ", tests) + (tests.size() == 1 ? " also fails" : " also fail")
                         + " without a mutant.");
                 case NOT_SWITCHED -> notSwitched.add((onConfig || onMethodBody
                         ? "Not tried for " + place + ": "
-                        : "Not tried for " + place + ", which is " + annotation + ": ")
+                        : "Not tried for " + place + whichIs + annotation + ": ")
                         + reason(entry.detail()) + ".");
                 case SUPPRESSED -> suppressed.add((onConfig || onMethodBody
                         ? "Suppressed for " + place + ": "
-                        : "Suppressed for " + place + ", which is " + annotation + ": ")
+                        : "Suppressed for " + place + whichIs + annotation + ": ")
                         + entry.detail() + (entry.detail().endsWith(".") ? "" : "."));
                 case LIKELY_EQUIVALENT -> likelyEquivalent.add((onConfig || onMethodBody
                         ? "Likely equivalent for " + place + ": "
-                        : "Likely equivalent for " + place + ", which is " + annotation + ": ")
+                        : "Likely equivalent for " + place + whichIs + annotation + ": ")
                         + entry.detail() + (entry.detail().endsWith(".") ? "" : "."));
                 default -> {
                 }
@@ -402,6 +405,8 @@ public final class MutationReport {
         }
         return lines;
     }
+
+    private static final String AUTHENTICATED_FOR_ROLES = "@Authenticated instead of @RolesAllowed";
 
     private static String methodBodyValue(String annotation) {
         return annotation.startsWith("method-body(") && annotation.endsWith(")")

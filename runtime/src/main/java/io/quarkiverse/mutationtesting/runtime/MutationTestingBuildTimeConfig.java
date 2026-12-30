@@ -174,7 +174,8 @@ public interface MutationTestingBuildTimeConfig {
 
         /**
          * Whether {@code @RolesAllowed}, {@code @DenyAll}, {@code @Authenticated} and
-         * {@code @PermissionsAllowed} are mutated.
+         * {@code @PermissionsAllowed} are mutated. {@code @RolesAllowed} is also tried with its roles dropped, so
+         * that any user that is logged in passes.
          */
         @WithDefault("true")
         boolean security();

@@ -82,6 +82,16 @@ class PitXmlReportTest {
     }
 
     @Test
+    void theMutantThatDropsTheRolesHasAMutatorOfItsOwn() {
+        List<Entry> entries = List.of(new Entry(new Mutant(SERVICE, "find", "()V", ActiveMutant.ANY_USER_FOR_ROLES,
+                ActiveMutant.ON_METHOD), Status.SURVIVED, "com.acme.OrderTest"));
+
+        assertThat(PitXmlReport.lines(entries, List.of(), List.of()).get(2))
+                .contains("<mutator>ReplaceRolesAllowedWithAuthenticated</mutator>",
+                        "<description>replaced @RolesAllowed with @Authenticated on the method</description>");
+    }
+
+    @Test
     void aMutantThatTheLimitOfTheRunLeftOutIsNotStartedAndRanNoTest() {
         List<Entry> entries = List.of(new Entry(new Mutant(SERVICE, "cancel", "()V",
                 "jakarta.transaction.Transactional", ActiveMutant.ON_METHOD), Status.NOT_RUN, "com.acme.OrderTest"));

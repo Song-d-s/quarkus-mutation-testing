@@ -202,6 +202,24 @@ class MutationReportTest {
     }
 
     @Test
+    void theMutantThatDropsTheRolesIsDescribedAsAuthenticatedInTheirPlace() {
+        Mutant ofTheMethod = new Mutant("com.acme.OrderService", "find", "()V", ActiveMutant.ANY_USER_FOR_ROLES,
+                ActiveMutant.ON_METHOD);
+        Mutant ofTheClass = new Mutant("com.acme.OrderService", "", "", ActiveMutant.ANY_USER_FOR_ROLES,
+                ActiveMutant.ON_CLASS);
+        List<Entry> entries = List.of(
+                new Entry(ofTheMethod, Status.SURVIVED, "com.acme.OrderTest"),
+                new Entry(ofTheClass, Status.NO_COVERAGE, ""));
+
+        assertThat(MutationReport.summary(entries, List.of())).containsExactly(
+                "Mutation testing: 2 mutants, 0 killed, 1 survived, 0 undecided, 1 without coverage, 0 not run,"
+                        + " 0 not switched",
+                "No test notices when OrderService#find is @Authenticated instead of @RolesAllowed."
+                        + " Reached by: OrderTest",
+                "No test reaches OrderService, with @Authenticated instead of @RolesAllowed.");
+    }
+
+    @Test
     void aRunThatKillsEveryMutantIsSummedUpInOneLine() {
         List<Entry> entries = List.of(new Entry(CANCEL, Status.KILLED, ROLLS_BACK));
 

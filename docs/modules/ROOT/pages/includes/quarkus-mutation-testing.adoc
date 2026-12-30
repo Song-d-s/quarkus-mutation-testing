@@ -61,7 +61,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether `@RolesAllowed`, `@DenyAll`, `@Authenticated` and `@PermissionsAllowed` are mutated.
+Whether `@RolesAllowed`, `@DenyAll`, `@Authenticated` and `@PermissionsAllowed` are mutated. `@RolesAllowed` is also tried with its roles dropped, so that any user that is logged in passes.
 
 
 ifdef::add-copy-button-to-env-var[]

@@ -1,6 +1,7 @@
 ### What a Mutant Is
 
 - A mutant is the application with one annotation taken away that Quarkus reads while it builds the application: `@RolesAllowed`, `@DenyAll`, `@Authenticated`, `@PermissionsAllowed`, `@Transactional`, `@Valid`, a constraint of `jakarta.validation.constraints`, or a CDI interceptor binding.
+- `@RolesAllowed` has a second mutant, `roles-allowed(authenticated)`, which lets any user that is logged in pass. The test that kills it calls with a user of another role and expects `403`.
 - A test that fails with the mutant and passes without it kills the mutant, which shows that the tests check that annotation. When every test still passes, nothing would notice the day the annotation is removed by mistake.
 
 ### Running the Mutants

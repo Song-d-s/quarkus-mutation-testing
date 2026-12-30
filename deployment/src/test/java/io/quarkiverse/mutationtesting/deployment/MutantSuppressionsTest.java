@@ -96,6 +96,16 @@ class MutantSuppressionsTest {
         assertThat(MutantSuppressions.matchesTarget(alwaysTrue, service + "#isOpen:method-body(false)")).isFalse();
     }
 
+    @Test
+    void theNameOfRolesAllowedSuppressesItsRemovalAndNotTheMutantThatDropsItsRoles() {
+        String service = AnnotatedService.class.getName();
+        Mutant anyUser = new Mutant(service, "cancel", "()V", ActiveMutant.ANY_USER_FOR_ROLES, ActiveMutant.ON_METHOD);
+
+        assertThat(MutantSuppressions.matchesTarget(CANCEL_ROLES, service + "#cancel:RolesAllowed")).isTrue();
+        assertThat(MutantSuppressions.matchesTarget(anyUser, service + "#cancel:RolesAllowed")).isFalse();
+        assertThat(MutantSuppressions.matchesTarget(anyUser, service + "#cancel:roles-allowed")).isTrue();
+    }
+
     private static Index index(Class<?>... classes) throws IOException {
         Indexer indexer = new Indexer();
         for (Class<?> type : classes) {

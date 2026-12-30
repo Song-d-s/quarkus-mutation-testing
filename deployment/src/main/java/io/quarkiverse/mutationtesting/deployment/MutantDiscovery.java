@@ -30,6 +30,8 @@ final class MutantDiscovery {
 
     private static final String CONSTRUCTOR = "<init>";
 
+    private static final String ANY_USER_ROLE = "**";
+
     private static final Set<DotName> SECURITY_ON_METHOD = Set.of(
             DotNames.ROLES_ALLOWED,
             DotNames.DENY_ALL,
@@ -67,6 +69,10 @@ final class MutantDiscovery {
                                     || selection.transaction() && DotNames.TRANSACTIONAL.equals(annotation.name()))) {
                         found.add(new Mutant(declaring.name().toString(), "", "", annotation.name().toString(),
                                 ActiveMutant.ON_CLASS));
+                        if (selection.security() && hasRolesToDrop(annotation)) {
+                            found.add(new Mutant(declaring.name().toString(), "", "", ActiveMutant.ANY_USER_FOR_ROLES,
+                                    ActiveMutant.ON_CLASS));
+                        }
                     }
                 }
             }
@@ -132,6 +138,26 @@ final class MutantDiscovery {
         }
         mutants.add(new Mutant(method.declaringClass().name().toString(), method.name(), method.descriptor(),
                 annotation.name().toString(), parameterIndex, isOverloaded(method)));
+        if (hasRolesToDrop(annotation)) {
+            mutants.add(new Mutant(method.declaringClass().name().toString(), method.name(), method.descriptor(),
+                    ActiveMutant.ANY_USER_FOR_ROLES, parameterIndex, isOverloaded(method)));
+        }
+    }
+
+    /**
+     * Whether it is a {@code @RolesAllowed} that asks for more than a user that is logged in, which is all that
+     * the role {@code **} asks for.
+     */
+    private static boolean hasRolesToDrop(AnnotationInstance annotation) {
+        if (!DotNames.ROLES_ALLOWED.equals(annotation.name()) || annotation.value() == null) {
+            return false;
+        }
+        for (String role : annotation.value().asStringArray()) {
+            if (ANY_USER_ROLE.equals(role)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -167,7 +193,8 @@ final class MutantDiscovery {
     }
 
     private static Switchability switchability(IndexView index, Mutant mutant) {
-        DotName annotation = DotName.createSimple(mutant.annotation());
+        boolean dropsTheRoles = ActiveMutant.ANY_USER_FOR_ROLES.equals(mutant.annotation());
+        DotName annotation = dropsTheRoles ? DotNames.ROLES_ALLOWED : DotName.createSimple(mutant.annotation());
         if (mutant.parameterIndex() == ActiveMutant.ON_CLASS) {
             if (SECURITY_ON_METHOD.contains(annotation)) {
                 return index.getClassByName(mutant.className()).hasDeclaredAnnotation(DotNames.WEB_SOCKET)
@@ -195,7 +222,7 @@ final class MutantDiscovery {
             return Switchability.NO_SWITCH_FOR_ANNOTATION;
         }
         ClassInfo declaring = index.getClassByName(DotName.createSimple(mutant.className()));
-        return security && ClassSecurity.dependsOnTheMethod(index, declaring)
+        return security && !dropsTheRoles && ClassSecurity.dependsOnTheMethod(index, declaring)
                 ? Switchability.SAME_KIND_ON_CLASS
                 : Switchability.SWITCHABLE;
     }

@@ -21,6 +21,7 @@ import io.quarkiverse.mutationtesting.test.discovery.OrderService;
 import io.quarkiverse.mutationtesting.test.discovery.OrderServiceTest;
 import io.quarkiverse.mutationtesting.test.discovery.Overloads;
 import io.quarkiverse.mutationtesting.test.discovery.PermittedResource;
+import io.quarkiverse.mutationtesting.test.discovery.RoleChecks;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredEndpoint;
 import io.quarkiverse.mutationtesting.test.discovery.SecuredResource;
 import io.quarkiverse.mutationtesting.test.discovery.TransactionalService;
@@ -45,14 +46,15 @@ class MutantDiscoveryTest {
     @Test
     void aKindOfAnnotationThatIsSwitchedOffIsNotMutated() {
         String cancel = "cancel:jakarta.annotation.security.RolesAllowed";
+        String anyUser = "cancel:roles-allowed(authenticated)";
         String find = "find(java.lang.String):io.quarkus.security.Authenticated";
         String save = "save:jakarta.transaction.Transactional";
         String name = "save:jakarta.validation.constraints.NotBlank@0";
         String order = "save:jakarta.validation.Valid@1";
 
         assertThat(mutantsOfOrderService(false, true, true)).containsExactly(save, name, order);
-        assertThat(mutantsOfOrderService(true, false, true)).containsExactly(cancel, find, name, order);
-        assertThat(mutantsOfOrderService(true, true, false)).containsExactly(cancel, find, save);
+        assertThat(mutantsOfOrderService(true, false, true)).containsExactly(cancel, anyUser, find, name, order);
+        assertThat(mutantsOfOrderService(true, true, false)).containsExactly(cancel, anyUser, find, save);
     }
 
     private static List<String> mutantsOfOrderService(boolean security, boolean transaction, boolean validation) {
@@ -93,6 +95,7 @@ class MutantDiscoveryTest {
         assertThat(mutants.keySet()).map(Mutant::name).filteredOn(name -> name.startsWith(PACKAGE + "OrderService#"))
                 .containsExactly(
                         PACKAGE + "OrderService#cancel:jakarta.annotation.security.RolesAllowed",
+                        PACKAGE + "OrderService#cancel:roles-allowed(authenticated)",
                         PACKAGE + "OrderService#find(java.lang.String):io.quarkus.security.Authenticated",
                         PACKAGE + "OrderService#save:jakarta.transaction.Transactional",
                         PACKAGE + "OrderService#save:jakarta.validation.constraints.NotBlank@0",
@@ -112,8 +115,21 @@ class MutantDiscoveryTest {
     }
 
     @Test
+    void rolesAllowedHasASecondMutantThatDropsTheRolesUnlessAnyUserIsAllowedAlready() throws IOException {
+        Map<Mutant, Switchability> found = MutantDiscovery.mutants(Index.of(RoleChecks.class),
+                MutantSelection.everything());
+
+        assertThat(found.keySet()).map(Mutant::name).containsExactly(
+                PACKAGE + "RoleChecks:jakarta.annotation.security.RolesAllowed",
+                PACKAGE + "RoleChecks#forAnyUser:jakarta.annotation.security.RolesAllowed",
+                PACKAGE + "RoleChecks#forSomeRoles:jakarta.annotation.security.RolesAllowed",
+                PACKAGE + "RoleChecks#forSomeRoles:roles-allowed(authenticated)");
+    }
+
+    @Test
     void theNameOfAMutantOfAnOverloadedMethodSwitchesThatOverloadOnly() throws IOException {
         String roles = ":jakarta.annotation.security.RolesAllowed";
+        String anyUser = ":roles-allowed(authenticated)";
         String transactional = ":jakarta.transaction.Transactional";
         String notBlank = ":jakarta.validation.constraints.NotBlank@0";
 
@@ -122,7 +138,9 @@ class MutantDiscoveryTest {
         assertThat(found.values()).containsOnly(Switchability.SWITCHABLE);
         assertThat(found.keySet()).map(Mutant::name).containsExactly(
                 PACKAGE + "Overloads#find(int,[Ljava.lang.String;)" + roles,
+                PACKAGE + "Overloads#find(int,[Ljava.lang.String;)" + anyUser,
                 PACKAGE + "Overloads#find(java.lang.String)" + roles,
+                PACKAGE + "Overloads#find(java.lang.String)" + anyUser,
                 PACKAGE + "Overloads#rename(java.lang.String)" + notBlank,
                 PACKAGE + "Overloads#rename(java.lang.String,long)" + notBlank,
                 PACKAGE + "Overloads#save(java.lang.Comparable)" + transactional,
@@ -161,6 +179,7 @@ class MutantDiscoveryTest {
     @ParameterizedTest
     @CsvSource({
             "OrderService#cancel:jakarta.annotation.security.RolesAllowed, SWITCHABLE",
+            "OrderService#cancel:roles-allowed(authenticated), SWITCHABLE",
             "OrderService#save:jakarta.transaction.Transactional, SWITCHABLE",
             "OrderService#save:jakarta.validation.constraints.NotBlank@0, SWITCHABLE",
             "OrderService#save:jakarta.validation.Valid@1, SWITCHABLE",
@@ -179,6 +198,7 @@ class MutantDiscoveryTest {
             "TransactionalService$Plain#stage:jakarta.transaction.Transactional, SWITCHABLE",
             "Constraints#several:jakarta.validation.constraints.Size$List@0, NO_SWITCH_FOR_ANNOTATION",
             "SecuredResource:jakarta.annotation.security.RolesAllowed, SWITCHABLE",
+            "SecuredResource:roles-allowed(authenticated), SWITCHABLE",
             "TransactionalService:jakarta.transaction.Transactional, SWITCHABLE",
             "Constraints$Fields#name:jakarta.validation.constraints.NotBlank@field, SWITCHABLE",
             "Constraints$Fields#child:jakarta.validation.Valid@field, SWITCHABLE",
