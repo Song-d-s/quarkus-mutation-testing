@@ -1,6 +1,7 @@
 package io.quarkiverse.mutationtesting.deployment;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -8,6 +9,7 @@ import java.lang.constant.MethodTypeDesc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,6 +33,7 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 
+import io.quarkiverse.mutationtesting.runtime.ElementsReport;
 import io.quarkiverse.mutationtesting.runtime.Mutant;
 import io.quarkiverse.mutationtesting.runtime.MutationReport;
 import io.quarkiverse.mutationtesting.runtime.MutationRun;
@@ -435,6 +438,16 @@ class MutationTestingProcessor {
             Files.createDirectories(reportDirectory);
             Files.write(reportDirectory.resolve(PitXmlReport.SOURCES_FILE),
                     MutantSources.lines(mutants.keySet(), mutated::classFile));
+            List<MutationTestingBuildTimeConfig.ReportFormat> formats = config.report().formats();
+            boolean page = formats.contains(MutationTestingBuildTimeConfig.ReportFormat.HTML);
+            if (page || formats.contains(MutationTestingBuildTimeConfig.ReportFormat.JSON)) {
+                Files.write(reportDirectory.resolve(ElementsReport.LOCATIONS_FILE), MutantLocations.lines(
+                        mutants.keySet(), mutated::classFile, projectDirectory,
+                        mutated.sourceDirectories(projectDirectory)));
+            }
+            if (page) {
+                copyTheWebComponentTo(reportDirectory.resolve(ElementsReport.SCRIPT_FILE));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write where the mutants are to " + reportDirectory, e);
         }
@@ -456,6 +469,19 @@ class MutationTestingProcessor {
                             thresholds, pitXml, config.markLikelyEquivalent(), reportFormats, nonRepeatableTests, confirmKills,
                             repeatEveryTest, testClasses))
                     .build());
+        }
+    }
+
+    /**
+     * The page of the report has the component in it, and the test JVM that writes the page does not have
+     * the jar that it comes in.
+     */
+    private static void copyTheWebComponentTo(Path file) throws IOException {
+        try (InputStream script = MutationTestingProcessor.class.getClassLoader()
+                .getResourceAsStream("elements/" + ElementsReport.SCRIPT_FILE)) {
+            if (script != null) {
+                Files.copy(script, file, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 

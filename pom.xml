@@ -32,6 +32,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <assertj.version>3.27.7</assertj.version>
         <quarkus.version>4.0.2.1</quarkus.version>
+        <mutation-testing-elements.version>3.9.0</mutation-testing-elements.version>
     </properties>
 
     <dependencyManagement>

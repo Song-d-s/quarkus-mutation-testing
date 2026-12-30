@@ -439,7 +439,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Report formats produced at the end of a run (`console`, `xml`).
+Report formats produced at the end of a run: `console` for the summary, `xml` for the `mutations.xml` of PIT, `json` for `mutations.json` in the format of the mutation testing elements of Stryker, and `html` for `mutations.html`, a page that shows that report and needs no other file.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -449,7 +449,7 @@ ifndef::add-copy-button-to-env-var[]
 Environment variable: `+++QUARKUS_MUTATION_TESTING_REPORT_FORMATS+++`
 endif::add-copy-button-to-env-var[]
 --
-a|list of `console`, `xml`
+a|list of `console`, `xml`, `json`, `html`
 |`+++console+++`, `+++xml+++`
 
 a|icon:lock[title=Fixed at build time] [[quarkus-mutation-testing_quarkus-mutation-testing-non-repeatable-tests]] [.property-path]##link:#quarkus-mutation-testing_quarkus-mutation-testing-non-repeatable-tests[`+++quarkus.mutation-testing.non-repeatable-tests+++`]##

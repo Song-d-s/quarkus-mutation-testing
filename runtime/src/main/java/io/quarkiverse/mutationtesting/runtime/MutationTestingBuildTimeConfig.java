@@ -158,7 +158,10 @@ public interface MutationTestingBuildTimeConfig {
         Optional<String> pitXml();
 
         /**
-         * Report formats produced at the end of a run ({@code console}, {@code xml}).
+         * Report formats produced at the end of a run: {@code console} for the summary, {@code xml} for the
+         * {@code mutations.xml} of PIT, {@code json} for {@code mutations.json} in the format of the mutation
+         * testing elements of Stryker, and {@code html} for {@code mutations.html}, a page that shows that
+         * report and needs no other file.
          */
         @WithDefault("console,xml")
         List<ReportFormat> formats();
@@ -166,7 +169,9 @@ public interface MutationTestingBuildTimeConfig {
 
     enum ReportFormat {
         CONSOLE,
-        XML
+        XML,
+        JSON,
+        HTML
     }
 
     enum NonRepeatableTests {

@@ -100,7 +100,7 @@ public final class PitXmlReport {
         return status == Status.UNDECIDED || status == Status.NOT_RUN ? "NOT_STARTED" : status.name();
     }
 
-    private static String mutator(Mutant mutant) {
+    static String mutator(Mutant mutant) {
         if (mutant.parameterIndex() == ActiveMutant.ON_CONFIG) {
             return "RemoveHttpPermissionConfig";
         }
@@ -123,7 +123,7 @@ public final class PitXmlReport {
         return "RemoveInterceptorBinding";
     }
 
-    private static String description(Mutant mutant) {
+    static String description(Mutant mutant) {
         if (mutant.parameterIndex() == ActiveMutant.ON_CONFIG) {
             return "removed HTTP permission " + mutant.className() + "." + mutant.methodName()
                     + " (policy " + mutant.annotation() + ")";

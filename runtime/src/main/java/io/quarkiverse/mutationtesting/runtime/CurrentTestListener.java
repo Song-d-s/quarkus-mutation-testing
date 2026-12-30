@@ -110,16 +110,44 @@ public class CurrentTestListener implements TestExecutionListener {
                 }
                 Files.write(Path.of(report).resolveSibling(PitXmlReport.FILE), xml);
             }
+            if (formats.contains("json") || formats.contains("html")) {
+                Path locations = Path.of(report).resolveSibling(ElementsReport.LOCATIONS_FILE);
+                Path coverage = MutantInvocations.coverageNextTo(Path.of(report));
+                String json = ElementsReport.json(entries,
+                        Files.exists(locations) ? Files.readAllLines(locations) : List.of(),
+                        Files.exists(coverage) ? Files.readAllLines(coverage) : List.of(),
+                        CurrentTestListener::sourceAt);
+                if (formats.contains("json")) {
+                    Files.writeString(Path.of(report).resolveSibling(ElementsReport.JSON_FILE), json);
+                }
+                if (formats.contains("html")) {
+                    Path script = Path.of(report).resolveSibling(ElementsReport.SCRIPT_FILE);
+                    Files.writeString(Path.of(report).resolveSibling(ElementsReport.HTML_FILE),
+                            ElementsReport.html(json, Files.exists(script) ? Files.readString(script) : null));
+                }
+            }
             if (thresholdFailure != null) {
                 System.out.println(thresholdFailure);
             }
             if (formats.contains("console")) {
                 System.out.println("Mutation report: " + report);
+                if (formats.contains("html")) {
+                    System.out.println("Mutation report page: "
+                            + Path.of(report).resolveSibling(ElementsReport.HTML_FILE));
+                }
             }
         } catch (IOException e) {
             System.out.println("Could not read the mutation report in " + report + ": " + e);
         } finally {
             System.clearProperty(MutantInvocations.MARK_LIKELY_EQUIVALENT_PROPERTY);
+        }
+    }
+
+    private static String sourceAt(String path) {
+        try {
+            return Files.readString(Path.of(path));
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

@@ -462,7 +462,7 @@ public final class MutationReport {
         return name.substring(packageEnd + 1);
     }
 
-    private static String reason(String switchability) {
+    static String reason(String switchability) {
         for (Switchability known : Switchability.values()) {
             if (known.name().equals(switchability)) {
                 return known.reason();

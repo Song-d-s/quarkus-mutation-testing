@@ -70,7 +70,8 @@ public @interface MutationRun {
     boolean markLikelyEquivalent() default true;
 
     /**
-     * Comma-separated report formats to produce at the end of a run ({@code console}, {@code xml}).
+     * Comma-separated report formats to produce at the end of a run ({@code console}, {@code xml},
+     * {@code json}, {@code html}).
      */
     String reportFormats() default "console,xml";
 
